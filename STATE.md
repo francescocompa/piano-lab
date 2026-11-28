@@ -2,13 +2,14 @@
 
 <!-- One edit-in-place block. History goes to PLAN's change log or ARCHIVE.md. -->
 
-**Updated:** 2026-11-28 · T1.1–T1.3 run on six songs (on top of 521d868)
+**Updated:** 2026-11-28 · overseer, after Phase 1c spec (72f9277)
 
 ## TL;DR
 
-- **State:** the app is live on GitHub Pages with all modes and karaoke (backing audio + pasted lyrics). All six queued mp3s are extracted into `~/Downloads/karaoke` and mechanically checked; none has been listened to. Phase 1b: T1b.1 done, spec in `docs/import-spec.md` (521d868, D-008–D-011).
-- **Next action:** T1.4, Francesco listens to each song in Free sing (*Listen* + backing). T1b.2–T1b.5 were waiting for this extraction run; the overseer releases them.
-- **Blocked on Francesco:** T1.4.
+- **State:** the app is live on GitHub Pages with all modes and karaoke (backing audio + pasted lyrics). Phase 1: six mp3s extracted into `~/Downloads/karaoke` and mechanically checked (T1.1–T1.3; re-check with `tools/check_extraction.py`); none listened to yet. Phase 1b: spec done (T1b.1, `docs/import-spec.md`, D-008–D-011); T1b.2–T1b.3 (lyrics step, local server) being built, uncommitted in the checkout; T1b.4–T1b.5 wait for Phase 1c. Phase 1c: research and spec done (T1c.1–T1c.2, `docs/research-ui.md`, `docs/ui-spec.md`, D-030–D-040); import slot is `#importSlot` in the Songs library box (D-040); nothing built in `index.html` yet.
+- **Next action:** T1c.3 build in a fresh session (the spec session hit the size limit). Builder hand-over note: `~/Library/Application Support/Claude/side-session-notes/local_ea79d66b-d943-4018-a1d3-956cb14cf79a/phase1c-handover.md`.
+- **Spawned:** `pl-extract` paused until T1.5 · `pl-import` on T1b.2–T1b.3, then waits for release of T1b.4 · Phase 1c builder (T1c.3–T1c.4) → on approval, overseer releases T1b.4–T1b.5 to `pl-import`.
+- **Blocked on Francesco:** T1.4 (listen to each song in Free sing); T1c.4 `/ui-review` when the build is ready.
 
 ## Assets
 
