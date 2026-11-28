@@ -95,6 +95,7 @@ Environment variables: `PIANOLAB_URL` (default `http://localhost:8765/index.html
 | test_labels | every key labelled, two-row mapping |
 | test_mel / test_mel2 | auto melody sections, fixed bindings during play, sound switch |
 | test_kara | backing audio sync, lyric lines per phrase, persistence after reload (synthetic fixtures only) |
+| test_helper | lyrics step (fake LRCLIB, Whisper stub) and the localhost helper server; no browser, no network. Run with `.venv/bin/python tests/test_helper.py` |
 
 Run the relevant tests before pushing. Check the page script with `node --check` on the extracted `<script>` if it fails to load (that has happened).
 

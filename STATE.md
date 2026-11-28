@@ -2,13 +2,13 @@
 
 <!-- One edit-in-place block. History goes to PLAN's change log or ARCHIVE.md. -->
 
-**Updated:** 2026-11-28 · overseer, after Phase 1c spec (72f9277)
+**Updated:** 2026-11-28 · overseer, after Phase 1b backend (eb495fa)
 
 ## TL;DR
 
-- **State:** the app is live on GitHub Pages with all modes and karaoke (backing audio + pasted lyrics). Phase 1: six mp3s extracted into `~/Downloads/karaoke` and mechanically checked (T1.1–T1.3; re-check with `tools/check_extraction.py`); none listened to yet. Phase 1b: spec done (T1b.1, `docs/import-spec.md`, D-008–D-011); T1b.2–T1b.3 (lyrics step, local server) being built, uncommitted in the checkout; T1b.4–T1b.5 wait for Phase 1c. Phase 1c: research and spec done (T1c.1–T1c.2, `docs/research-ui.md`, `docs/ui-spec.md`, D-030–D-040); import slot is `#importSlot` in the Songs library box (D-040); nothing built in `index.html` yet.
+- **State:** the app is live on GitHub Pages with all modes and karaoke (backing audio + pasted lyrics). Phase 1: six mp3s extracted into `~/Downloads/karaoke` and mechanically checked (T1.1–T1.3; re-check with `tools/check_extraction.py`); none listened to yet. Phase 1b: spec done (T1b.1, `docs/import-spec.md`, D-008–D-011); T1b.2–T1b.3 done (eb495fa): `tools/lyrics.py` (LRCLIB → mlx-whisper turbo), `tools/server.py` on 127.0.0.1:47811, started by `tools/Piano Lab helper.command`; tested on real songs in a scratch copy (LRCLIB hit: What Was I Made For, 35 timed lines; Whisper: Loser, Baby, 67 lines; separation 156 s + Whisper 26 s on the M1, plus a one-off 11 min model download). T1b.4–T1b.5 wait for Phase 1c; hand-over: `phase1b-helper-handover.md` in the same notes folder as below. Phase 1c: research and spec done (T1c.1–T1c.2, `docs/research-ui.md`, `docs/ui-spec.md`, D-030–D-040); import slot is `#importSlot` in the Songs library box (D-040); nothing built in `index.html` yet.
 - **Next action:** T1c.3 build in a fresh session (the spec session hit the size limit). Builder hand-over note: `~/Library/Application Support/Claude/side-session-notes/local_ea79d66b-d943-4018-a1d3-956cb14cf79a/phase1c-handover.md`.
-- **Spawned:** `pl-extract` paused until T1.5 · `pl-import` on T1b.2–T1b.3, then waits for release of T1b.4 · Phase 1c builder (T1c.3–T1c.4) → on approval, overseer releases T1b.4–T1b.5 to `pl-import`.
+- **Spawned:** `pl-extract` paused until T1.5 · `pl-import` done with T1b.2–T1b.3 and past its size limit: T1b.4–T1b.5 go to a fresh worker · Phase 1c builder (T1c.3–T1c.4) → on approval, overseer releases T1b.4–T1b.5 to `pl-import`.
 - **Blocked on Francesco:** T1.4 (listen to each song in Free sing); T1c.4 `/ui-review` when the build is ready.
 
 ## Assets
@@ -54,6 +54,8 @@ Run on the M1 Mac, 2026-11-28, script unchanged, default parameters. All six run
 - ⚑ **Bar numbers (T1.6):** pickup bars of 1, 7 and 21 beats; whether later downbeats are right needs T1.4.
 
 ## Hard-won gotchas
+
+- The helper leaves `~/Downloads/karaoke` as is until the first import, then moves each flat `.mid` + `.m4a` pair into a `<title>/` folder.
 
 - The extraction dependencies live in `.venv/` only, not the system `python3`; `ffmpeg` is at `/opt/homebrew/bin/ffmpeg`.
 - Rebuild the venv with uv's Python: `uv venv --seed --python 3.12 --python-preference only-managed .venv`, then `uv pip install --python .venv/bin/python "audio-separator[cpu]" audioread librosa mido numpy`. Homebrew's `python3.12 -m venv` fails at `ensurepip` on this Mac.
