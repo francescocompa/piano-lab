@@ -58,6 +58,14 @@ Goal: one structure that holds every mode, karaoke and the coming import, plus f
 
 Exit: the new structure is live. Then T1b.4–T1b.5 are released.
 
+## Phase 1d — Live scoring in karaoke (D-013)
+
+| ID | Task | Model@effort | Size | Done when |
+|---|---|---|---|---|
+| T1d.1 | Live note coloring during a Free sing take (on pitch / sharp / flat / missed), reusing `detect()` and `fsAnalyze` thresholds, with latency kept in mind | Opus@high | M | Playwright test with a synthetic take; `/ui-review` approved |
+
+Order: after T1b.4–T1b.5 (one writer on `index.html`).
+
 ## Phase 2 — not chosen yet 🔶
 
 Candidates (Francesco picks after Phases 1, 1b and 1c):
@@ -104,3 +112,4 @@ Candidates (Francesco picks after Phases 1, 1b and 1c):
 | 2026-11-28 | Phase 1c added: UI restructure and four learning supports, built by Claude from research (D-012). Phase 1b UI waits for it. |
 | 2026-11-28 | T1b.1 done: `docs/import-spec.md`. Import sits beside "Load a MIDI file", hidden while the helper is off, started from a double-click file, with a "Songs on this Mac" list (D-008–D-011). T1b.2 gains `--keep-vocals` in `extract_melody.py`. |
 | 2026-11-28 | T1c.1–T1c.2 done: `docs/research-ui.md` (four scouts) and `docs/ui-spec.md`, D-030–D-040. The worker stopped at the spec for session size; T1c.3–T1c.4 go to a fresh session that builds from the spec. |
+| 2026-11-28 | First playtest: T1.5 released to pl-extract (phrases, backing quality); karaoke flow and in-page audio glitches added to the T1c.4 review; Phase 1d live scoring added (D-013). |

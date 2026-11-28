@@ -91,4 +91,7 @@ Mechanism: Claude's call under D-012, research §2 (Pfordresher; ±50 cents) and
 **D-040 · DECIDED (2026-11-28) · Import slot reserved in the Songs library box.**
 Mechanism: Claude's call under D-012, within D-008–D-011. `#importSlot` (hidden) right after the Load / drop row, holding `#importProgress` and `#macSongs`; T1b.4 fills it. Rejected: a separate Import place in the nav (D-008 put it beside Load a MIDI file). Enforced by: spec §6, `test_songs2.py`.
 
+**D-013 · DECIDED (2026-11-28) · Karaoke scores singing live.**
+Mechanism: AskUserQuestion after his first playtest. Raw: "the sing along karaoke should check to match the sung notes" → "Yes, live scoring." While the song plays, each melody note is colored as he sings it (on pitch, sharp, flat, missed); the end-of-take per-note report stays. Rejected: the end-of-take report alone. Same playtest: the backing sounds bad and pasted lyrics drift (→ T1.5); the karaoke flow is obscure (MIDI first, then mp3) and uploaded mp3s glitch in the page (→ T1c.4 review). Enforced by: `PLAN.md` T1d.1.
+
 **OPEN · Phase 2 choice.** Unblocks when Phases 1, 1b and 1c exit. Candidates in `PLAN.md`.
