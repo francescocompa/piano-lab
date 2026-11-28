@@ -86,3 +86,4 @@ Candidates (Francesco picks after Phase 1):
 |---|---|
 | 2026-11-28 | Plan created at seed. Phase 1 = karaoke extraction (D-003). Limitations moved here from `CLAUDE.md`. |
 | 2026-11-28 | Queue grows to six songs (+ Avi Kaplan, Billie Eilish; Une vie à t'aimer is MIDI only). Phase 1b added: in-page mp3 import with LRCLIB lyrics + Whisper fallback (D-005–D-007). |
+| 2026-11-28 | T1b.1 done: `docs/import-spec.md`. Import sits beside "Load a MIDI file", hidden while the helper is off, started from a double-click file, with a "Songs on this Mac" list (D-008–D-011). T1b.2 gains `--keep-vocals` in `extract_melody.py`. |
