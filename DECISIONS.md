@@ -58,4 +58,37 @@ Mechanism: AskUserQuestion (T1b.1 spec). Raw: "Yes, one-click list (Recommended)
 **D-012 · DECIDED (2026-11-28) · Claude restructures the UI and builds learning support on its own, grounded in research.**
 Mechanism: AskUserQuestion, answered with his own option. Raw: "work on the UI to restructure the current tool around the new features and including more support options for learning" → "Build it on your own, use agents to research and ground your decision in key inspiration and data." Scope: all four supports (guided daily session, reading notation, ear training drills, theory in context) plus a structure that holds the karaoke and import features. Claude makes the design and learning-content calls, each backed by the research, and records them in the Phase 1c spec. Francesco's gate is `/ui-review` before the commit. This widens D-004 for Phase 1c only. Order: the restructure builds now. Phase 1b's backend (T1b.2–T1b.3) builds in parallel, and its UI (T1b.4–T1b.5) goes into the new layout afterward. Rejected: a jam with a board he marks (he asked for autonomy); import UI first (redone later). Supersedes: the "learning path" Phase 2 candidate. Enforced by: `PLAN.md` Phase 1c.
 
+**D-030 · DECIDED (2026-11-28) · Three places, one flat nav row, Today is the landing view.**
+Mechanism: Claude's call under D-012 (T1c.2), from `docs/research-ui.md` §1. Today (the plan) · Drills: Find the note, Read the staff, Ear, Sing it · Songs. One grouped row so any mode is one click away; the keyboard stays at the bottom of every view. Rejected: a two-level nav (Drills hides its modes a click deeper and hides `#t-find`/`#t-sing` from the tests); a path-only app with no free choice (he'd lose the library). Enforced by: `docs/ui-spec.md` §1, `/ui-review`.
+
+**D-031 · DECIDED (2026-11-28) · The daily session: five parts in 15 minutes.**
+Mechanism: Claude's call under D-012, research §1 and §3. Read 3 · Ear 3 · Voice 2 · Song 6 · Recap 1. Opens with easy retrieval, interleaves skills, ends with a one-question theory check and the one or two spots to work on. Soft clock (active time only), any part skippable, the Song part offers Play or Sing, progress resumes per day. Rejected: equal time on each tab (today's line; no retrieval or ordering); a fixed path he can't skip (choice supports motivation). Enforced by: spec §2.1, `test_today.py`.
+
+**D-032 · DECIDED (2026-11-28) · A week of dots replaces the daily streak.**
+Mechanism: Claude's call under D-012, research §1 (Simply Piano's weekly streak, Yousician guilt) and §3 (Silverman 2023, Lally 2010). Seven dots, a day counts at 5 minutes, target 5 days a week, a quiet "weeks on target" count; no repair, no guilt copy. Rejected: keep "days in a row" (one missed day resets it). Enforced by: spec §2.2.
+
+**D-033 · DECIDED (2026-11-28) · Today shows four goal bars.**
+Mechanism: Claude's call under D-012. Read sheet music (reading level), play by ear (ear level), understand theory (cards learned), songs (bars learned), each with its next step. These are his own goals from the seed. Rejected: one combined score (hides what to work on). Enforced by: spec §2.3.
+
+**D-034 · DECIDED (2026-11-28) · Levels step up at 90% of the last 20, new notes first.**
+Mechanism: Claude's call under D-012, research §2 (90% gates) and §3 (blocked start, then interleave). First 3 prompts of a level are its new notes, then all notes so far, new ones half the time. Step back offered under 60% of the last 10, never forced; he can pick any reached level. Rejected: 50 answers per gate (too slow at 15 min a day); fixed sets (today's Notes select, no progression). Enforced by: spec §3, `test_read.py`, `test_ear.py`.
+
+**D-035 · DECIDED (2026-11-28) · Reading: landmark levels, and a staff strip beside falling keys, drawn in inline SVG.**
+Mechanism: Claude's call under D-012, research §1, §2 and §4. Eight levels from middle Do → treble Sol → bass Fa → grand staff → sharps → flats, all inside the 28 fixed keys (B-2). Exact key counts. In Songs, a grand-staff strip follows the cursor, spelled from the detected key. Hand-drawn SVG, no rhythm engraving. Rejected: VexFlow / abcjs / OSMD / Verovio (0.48–7.4 MB for features he doesn't need yet; abcjs stays the fallback if rhythm is wanted); mnemonics-first reading; timed drills at the start. Enforced by: spec §4.1, B-4.
+
+**D-036 · DECIDED (2026-11-28) · Ear: higher or lower → play it back → find the degree.**
+Mechanism: Claude's call under D-012, research §2 (EarMaster order, functional ear training). Eight levels; degrees after hearing Do Mi Sol Do. ↑/↓ answer higher or lower and never shift the keyboard. Rejected: interval names now (later phase); reference-song tricks (narrow, and would need copyrighted melodies, B-3). Enforced by: spec §4.2, `test_ear.py`.
+
+**D-037 · DECIDED (2026-11-28) · Theory as short cards at a pause, plus key and chords in Songs.**
+Mechanism: Claude's call under D-012, research §4 (Mayer segmenting and signalling, expertise reversal, Hooktheory). Twelve original cards on a smallest path, each one to three sentences, shown on a trigger but never during a run, gone once "Got it", then asked back in the Recap. Songs shows "probably" key, time signature and the bar's chord in Italian names with Roman numerals (Krumhansl–Schmuckler with Temperley profiles; triad templates per bar). Rejected: a separate theory course tab (out of context); letter chord symbols now (B-1). Enforced by: spec §4.4, `test_theory.py`.
+
+**D-038 · DECIDED (2026-11-28) · Songs: practice order and "Fix it now".**
+Mechanism: Claude's call under D-012, research §1 (Skoove) and §3 (Duke et al. 2009). Buttons in order Listen → Wait for me → Falling keys → Sing it → Free sing, the finished step ticked per bar range; after a run with slips, one button loops the worst bar 10% slower. Rejected: today's unordered buttons. Enforced by: spec §5.1.
+
+**D-039 · DECIDED (2026-11-28) · Feedback: adjustable pitch tolerance, two worst spots.**
+Mechanism: Claude's call under D-012, research §2 (Pfordresher; ±50 cents) and §3 (summary feedback). Pitch check Relaxed ±50 (default) / Normal ±35 / Strict ±20, shared by Sing it and song Sing it, needle zone drawn to match. Free sing's "Work on these" shows two notes, not three. Rejected: fixed 35/40 cents (not adjustable, a Yousician complaint). Enforced by: spec §4.3 and §5.2.
+
+**D-040 · DECIDED (2026-11-28) · Import slot reserved in the Songs library box.**
+Mechanism: Claude's call under D-012, within D-008–D-011. `#importSlot` (hidden) right after the Load / drop row, holding `#importProgress` and `#macSongs`; T1b.4 fills it. Rejected: a separate Import place in the nav (D-008 put it beside Load a MIDI file). Enforced by: spec §6, `test_songs2.py`.
+
 **OPEN · Phase 2 choice.** Unblocks when Phases 1, 1b and 1c exit. Candidates in `PLAN.md`.

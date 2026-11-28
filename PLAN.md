@@ -103,3 +103,4 @@ Candidates (Francesco picks after Phases 1, 1b and 1c):
 | 2026-11-28 | Queue grows to six songs (+ Avi Kaplan, Billie Eilish; Une vie à t'aimer is MIDI only). Phase 1b added: in-page mp3 import with LRCLIB lyrics + Whisper fallback (D-005–D-007). |
 | 2026-11-28 | Phase 1c added: UI restructure and four learning supports, built by Claude from research (D-012). Phase 1b UI waits for it. |
 | 2026-11-28 | T1b.1 done: `docs/import-spec.md`. Import sits beside "Load a MIDI file", hidden while the helper is off, started from a double-click file, with a "Songs on this Mac" list (D-008–D-011). T1b.2 gains `--keep-vocals` in `extract_melody.py`. |
+| 2026-11-28 | T1c.1–T1c.2 done: `docs/research-ui.md` (four scouts) and `docs/ui-spec.md`, D-030–D-040. The worker stopped at the spec for session size; T1c.3–T1c.4 go to a fresh session that builds from the spec. |
