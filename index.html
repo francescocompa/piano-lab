@@ -273,10 +273,17 @@ function flash(m,cls,ms=350){const el=keyEl(m);if(!el)return;el.classList.add(cl
 function scrollTo(m){const el=keyEl(m),w=$('kbwrap');if(!el||w.scrollWidth<=w.clientWidth)return;const r=el.offsetLeft-w.clientWidth/2;w.scrollLeft=Math.max(0,r)}
 function setRange(a,b){lo=a;hi=b;if(base<lo||base>hi)base=lo-pc(lo);drawKb()}
 function setBase(b){b=Math.max(lo-pc(lo),Math.min(b,hi-pc(hi)));if(b!==base){base=b;drawKb()}}
-function press(m,src){act();tone(m);flash(m,'down',180);handlers[mode]?.(m,src)}
-$('kb').addEventListener('pointerdown',e=>{const k=e.target.closest('.k');if(!k)return;e.preventDefault();press(+k.dataset.m,'tap')});
-document.addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;if(e.code==='KeyZ'){setBase(base-12);return}if(e.code==='KeyX'){setBase(base+12);return}const o=WC[e.code];if(o===undefined)return;e.preventDefault();const m=base+o;if(m>=lo&&m<=hi)press(m,'key');else{tone(m);act();handlers[mode]?.(m,'key')}});
-try{navigator.requestMIDIAccess?.().then(acc=>{const hook=()=>{let n=0;for(const i of acc.inputs.values()){n++;i.onmidimessage=ev=>{const[s,d,v]=ev.data;if((s&0xf0)===0x90&&v>0)press(d,'midi')}}if(n)$('hint').textContent='MIDI keyboard connected. You can also use the Mac keys: A–L white, W E T Y U O P black, Z/X octave.'};hook();acc.onstatechange=hook}).catch(()=>{})}catch(e){}
+function hold(m,vel=.8){audio();const t=ctx.currentTime;const f=440*2**((m-69)/12);const g=ctx.createGain();g.connect(master);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vel*.5,t+.006);g.gain.setTargetAtTime(vel*.3,t+.006,.25);const os=[];for(const[h,a]of PART){if(f*h>9000)continue;const o=ctx.createOscillator(),og=ctx.createGain();o.frequency.value=f*h;og.gain.setValueAtTime(a,t);og.gain.setTargetAtTime(a*(h===1?1:.35),t,.3);o.connect(og);og.connect(g);o.start(t);os.push(o)}return{stop(){const n=ctx.currentTime;g.gain.cancelScheduledValues(n);g.gain.setValueAtTime(Math.max(g.gain.value,.0002),n);g.gain.exponentialRampToValueAtTime(.0001,n+.3);for(const o of os)o.stop(n+.35)}}}
+const held=new Map();
+function down(id,m,src){act();if(held.has(id))up(id);held.set(id,{v:hold(m),m});keyEl(m)?.classList.add('down');handlers[mode]?.(m,src)}
+function up(id){const h=held.get(id);if(!h)return;held.delete(id);h.v.stop();if(![...held.values()].some(x=>x.m===h.m))keyEl(h.m)?.classList.remove('down')}
+function upAll(){for(const id of[...held.keys()])up(id)}
+function press(m,src){down('x'+m,m,src);setTimeout(()=>up('x'+m),400)}
+$('kb').addEventListener('pointerdown',e=>{const k=e.target.closest('.k');if(!k)return;e.preventDefault();down('p'+e.pointerId,+k.dataset.m,'tap')});
+window.addEventListener('pointerup',e=>up('p'+e.pointerId));window.addEventListener('pointercancel',e=>up('p'+e.pointerId));
+document.addEventListener('keyup',e=>up('k'+e.code));window.addEventListener('blur',upAll);document.addEventListener('visibilitychange',()=>{if(document.hidden)upAll()});
+document.addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;if(e.code==='KeyZ'){setBase(base-12);return}if(e.code==='KeyX'){setBase(base+12);return}const o=WC[e.code];if(o===undefined)return;e.preventDefault();const m=base+o;down('k'+e.code,m,'key')});
+try{navigator.requestMIDIAccess?.().then(acc=>{const hook=()=>{let n=0;for(const i of acc.inputs.values()){n++;i.onmidimessage=ev=>{const[s,d,v]=ev.data;if((s&0xf0)===0x90&&v>0)down('m'+d,d,'midi');else if((s&0xf0)===0x80||(s&0xf0)===0x90)up('m'+d)}}if(n)$('hint').textContent='MIDI keyboard connected. You can also use the Mac keys: A–L white, W E T Y U O P black, Z/X octave.'};hook();acc.onstatechange=hook}).catch(()=>{})}catch(e){}
 
 /* ---------- modes ---------- */
 let mode='find';const handlers={};
