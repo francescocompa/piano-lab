@@ -2,13 +2,13 @@
 
 <!-- One edit-in-place block. History goes to PLAN's change log or ARCHIVE.md. -->
 
-**Updated:** 2026-11-28 · seed
+**Updated:** 2026-11-28 · T1.1–T1.3 run on six songs (on top of 521d868)
 
 ## TL;DR
 
-- **State:** the app is live on GitHub Pages with all modes and karaoke (backing audio + pasted lyrics). Seed docs created. Extraction tested only on a 20 s clip.
-- **Next action:** T1.1, set up the extraction venv, then T1.2 on the four songs.
-- **Blocked on Francesco:** nothing until T1.4 (listening check per song).
+- **State:** the app is live on GitHub Pages with all modes and karaoke (backing audio + pasted lyrics). All six queued mp3s are extracted into `~/Downloads/karaoke` and mechanically checked; none has been listened to. Phase 1b: T1b.1 done, spec in `docs/import-spec.md` (521d868, D-008–D-011).
+- **Next action:** T1.4, Francesco listens to each song in Free sing (*Listen* + backing). T1b.2–T1b.5 were waiting for this extraction run; the overseer releases them.
+- **Blocked on Francesco:** T1.4.
 
 ## Assets
 
@@ -18,20 +18,43 @@
 | Live site | https://francescocompa.github.io/piano-lab/ |
 | Artifact copy | "Piano Lab" Claude artifact (secondary, don't extend) |
 | Outer Wilds MIDIs | `~/Downloads`: Travelers, Main Theme, 14.3 Billion Years, Reprise (+ Travelers PDF) |
-| Extraction output | `~/Downloads/karaoke` (not created yet) |
+| Extraction output | `~/Downloads/karaoke`: `<title> - vocal melody.mid` + `<title> - instrumental.m4a` per song |
+| Extraction environment | `.venv/` in the repo (gitignored); run as `.venv/bin/python tools/extract_melody.py …` |
 
 ## Karaoke song queue (Phase 1)
 
-| Song (in `~/Downloads`, SPOTISAVER mp3) | Extracted | Checked | Verdict |
-|---|---|---|---|
-| Animal Sun – can you hear the thunder | — | — | — |
-| Barns Courtney – Dopamine | — | — | — |
-| David Kushner – Daylight (Cinematic) | — | — | — |
-| Keith David, Blake Roman, Andrew Underberg – Loser, Baby | — | — | — |
+Run on the M1 Mac, 2026-11-28, script unchanged, default parameters. All six runs exited cleanly. "Core range" drops the lowest and highest 2% of notes.
 
-⚑ Francesco, 2026-11-28: `~/Downloads` also has Avi Kaplan – Change On The Rise, Billie Eilish – What Was I Made For (mp3) and a piano MIDI of Une vie à t'aimer (Expedition 33). Not in the queue. Add them?
+| Song (in `~/Downloads`, SPOTISAVER mp3) | Notes / phrases | Run time | Full range · core range | Longest phrase | Checked (T1.3) | Verdict (T1.4) |
+|---|---|---|---|---|---|---|
+| Animal Sun – can you hear the thunder | 274 / 57 | 188 s | Re2–Si5 · Si2–Do#5 | 9.6 s | ⚑ range | — |
+| Barns Courtney – Dopamine | 287 / 66 | 194 s | Do2–Si4 · Sol#2–Fa#4 | 12.3 s | ⚑ fragmented | — |
+| David Kushner – Daylight (Cinematic) | 292 / 75 | 198 s | Re#2–Sol5 · Fa2–La#4 | 3.6 s | ⚑ range, fragmented, gaps (weakest) | — |
+| Keith David, Blake Roman, Andrew Underberg – Loser, Baby | 353 / 35 | 128 s | Re2–Do#5 · La2–Sol#4 | 16.1 s | ⚑ one long phrase | — |
+| Avi Kaplan – Change On The Rise | 487 / 58 | 202 s | Do2–La#4 · Sol2–Re#4 | 23.7 s | ⚑ two long phrases | — |
+| Billie Eilish – What Was I Made For | 320 / 47 | 212 s | Mi3–Mi5 · La3–Re5 | 11.8 s | pass (⚑ pickup bar) | — |
+| Une vie à t'aimer (Expedition 33) | — | — | — | — | MIDI only: ready for Song practice, no karaoke until an mp3 exists | — |
+
+### T1.3 detail
+
+| Song | Backing offset | Notes vs voice offset | Notes on voice · voice with a note | Notes < 150 ms | One-note phrases | First bar |
+|---|---|---|---|---|---|---|
+| Animal Sun | 0 ms | −10 ms | 97% · 54% | 21% | 18 | 4/4 |
+| Dopamine | 0 ms | −40 ms | 99% · 49% | 34% | 24 | 1/4 pickup |
+| Daylight | 0 ms | −50 ms | 82% · 32% | 47% | 23 | 7/4 pickup |
+| Loser, Baby | 0 ms | −20 ms | 96% · 73% | 25% | 5 | 4/4 |
+| Change On The Rise | 0 ms | −60 ms | 96% · 58% | 34% | 11 | 4/4 |
+| What Was I Made For | 0 ms | 0 ms | 84% · 88% | 26% | 3 | 21/4 pickup |
+
+- **Time alignment passes on all six.** Backing and source have the same length (within 20 ms) and no offset; note timing is within 60 ms of the voice. "Voice" here is the source minus the backing, thresholded on loudness, so the two percentages are rough indicators.
+- ⚑ **Range:** Animal Sun spans 45 semitones (5 notes far outside the core, 9 octave-or-larger jumps between touching notes). Daylight's core alone spans 29. Likely octave errors or backing voices. Do2 in Dopamine and Change On The Rise sits at the pitch tracker's floor (65 Hz).
+- ⚑ **Fragmented:** Dopamine and Daylight have a median phrase of 0.6–0.7 s and many very short notes; Animal Sun has 1.5 s. Phrase counts look too high for sung lines, which would break untimed pasted lyrics (one line per marker). Candidates for T1.5: `phrase_gap`, RMS floor, `change_frames`.
+- ⚑ **Long phrases (> 15 s):** Loser, Baby at 51 s (16.1 s); Change On The Rise at 28 s (23.7 s) and 106 s (16.5 s).
+- ⚑ **Bar numbers (T1.6):** pickup bars of 1, 7 and 21 beats; whether later downbeats are right needs T1.4.
 
 ## Hard-won gotchas
 
-- The extraction dependencies (`librosa`, `mido`, `audio-separator`) are not installed in the system `python3` (checked 2026-11-28); `ffmpeg` is at `/opt/homebrew/bin/ffmpeg`.
+- The extraction dependencies live in `.venv/` only, not the system `python3`; `ffmpeg` is at `/opt/homebrew/bin/ffmpeg`.
+- Rebuild the venv with uv's Python: `uv venv --seed --python 3.12 --python-preference only-managed .venv`, then `uv pip install --python .venv/bin/python "audio-separator[cpu]" audioread librosa mido numpy`. Homebrew's `python3.12 -m venv` fails at `ensurepip` on this Mac.
+- The 20 s clip behind T1.1's "38 notes / 7 phrases" has no recorded song or offset, so that figure was not reproduced. A different clip (Loser, Baby, from 40 s) ran cleanly: 53 notes / 4 phrases.
 - The page script has failed to load before: run `node --check` on the extracted `<script>` when that happens.
