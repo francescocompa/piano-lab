@@ -80,7 +80,8 @@ input[type=range]{accent-color:var(--felt);width:160px;min-height:44px}
 .k .nm{font-weight:700;font-size:14px;line-height:1}
 .k.b .nm{font-size:11px;font-weight:500}
 .k.do .nm{color:#b0132f}
-.k .kc{font-size:11px;color:#8a857d;line-height:1;height:11px}
+.k .kc{font:600 12px/1 "Instrument Sans",sans-serif;color:#5f5a52;height:12px}
+.k.b .kc{color:#b9b3a8}
 .k .mc{position:absolute;top:10px;width:7px;height:7px;border-radius:50%;background:#b0132f}
 .k.down.w{background:#e6e2d8}
 .k.down.b{background:#3a3733}
@@ -228,7 +229,7 @@ h2{font-size:30px;line-height:1.1;letter-spacing:-.015em;margin:0}
 <section class="band kbband"><div class="wrap">
   <div class="felt"></div>
   <div class="kbwrap" id="kbwrap"><div id="kb"></div></div>
-  <p class="hint" id="hint">Mac keys: A S D F G H J K L play the white keys, W E T Y U O P the black ones. Z and X move the octave.</p>
+  <p class="hint" id="hint">Mac keys: bottom row Z X C V B N M plays Do to Si, with S D G H J for the black keys. Top row Q W E R T Y U I O P carries on an octave up, with 2 3 5 6 7 9 0 for the black keys. ← and → move the octave.</p>
 </div></section>
 
 <footer class="band"><div class="wrap" id="saved">Progress is saved in this browser.</div></footer>
@@ -261,9 +262,10 @@ const PART=[[1,1],[2,.45],[3,.22],[4,.1],[5,.05]];
 function tone(m,dur=1.4,vel=.8,when=0,bus){audio();bus=bus||master;const t=when||ctx.currentTime;const f=440*2**((m-69)/12);const g=ctx.createGain();g.connect(bus);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vel*.5,t+.006);g.gain.exponentialRampToValueAtTime(.001,t+dur+.4);for(const[h,a]of PART){if(f*h>9000)continue;const o=ctx.createOscillator(),og=ctx.createGain();o.type='sine';o.frequency.value=f*h;og.gain.setValueAtTime(a,t);og.gain.exponentialRampToValueAtTime(.001,t+Math.max(.3,dur*(1.2-h*.18)));o.connect(og);og.connect(g);o.start(t);o.stop(t+dur+.5)}}
 
 /* ---------- keyboard ---------- */
-let lo=48,hi=71,base=60;
-const WC={KeyA:0,KeyS:2,KeyD:4,KeyF:5,KeyG:7,KeyH:9,KeyJ:11,KeyK:12,KeyL:14,Semicolon:16,Quote:17,KeyW:1,KeyE:3,KeyT:6,KeyY:8,KeyU:10,KeyO:13,KeyP:15};
-const CAP={0:'A',2:'S',4:'D',5:'F',7:'G',9:'H',11:'J',12:'K',14:'L',16:';',17:"'",1:'W',3:'E',6:'T',8:'Y',10:'U',13:'O',15:'P'};
+let lo=48,hi=71,base=48;
+const WC={KeyZ:0,KeyS:1,KeyX:2,KeyD:3,KeyC:4,KeyV:5,KeyG:6,KeyB:7,KeyH:8,KeyN:9,KeyJ:10,KeyM:11,KeyQ:12,Digit2:13,KeyW:14,Digit3:15,KeyE:16,KeyR:17,Digit5:18,KeyT:19,Digit6:20,KeyY:21,Digit7:22,KeyU:23,KeyI:24,Digit9:25,KeyO:26,Digit0:27,KeyP:28};
+const REACH=28;
+const CAP={};for(const[k,o]of Object.entries(WC))CAP[o]=k.replace(/^(Key|Digit)/,'');
 function drawKb(){const kb=$('kb');const whites=[];for(let m=lo;m<=hi;m++)if(!BLACK.has(pc(m)))whites.push(m);const n=whites.length;kb.style.minWidth=(n*36)+'px';let h='';let wi=0;for(let m=lo;m<=hi;m++){const b=BLACK.has(pc(m));const off=m-base;const cap=CAP[off]!==undefined&&off>=0?CAP[off]:'';if(b){h+=`<div class="k b" data-m="${m}" style="left:${((wi-.31)*100/n).toFixed(3)}%;width:${(62/n).toFixed(3)}%"><span class="nm">${nm(m)}</span><span class="kc">${cap}</span></div>`}else{wi++;h+=`<div class="k w${pc(m)===0?' do':''}" data-m="${m}">${m===60?'<i class="mc" title="Middle Do"></i>':''}<span class="nm">${nm(m)}</span><span class="kc">${cap}</span></div>`}}kb.innerHTML=h;remark()}
 const marks={};
 function keyEl(m){return $('kb').querySelector(`[data-m="${m}"]`)}
@@ -282,14 +284,14 @@ function press(m,src){down('x'+m,m,src);setTimeout(()=>up('x'+m),400)}
 $('kb').addEventListener('pointerdown',e=>{const k=e.target.closest('.k');if(!k)return;e.preventDefault();down('p'+e.pointerId,+k.dataset.m,'tap')});
 window.addEventListener('pointerup',e=>up('p'+e.pointerId));window.addEventListener('pointercancel',e=>up('p'+e.pointerId));
 document.addEventListener('keyup',e=>up('k'+e.code));window.addEventListener('blur',upAll);document.addEventListener('visibilitychange',()=>{if(document.hidden)upAll()});
-document.addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;if(e.code==='KeyZ'){setBase(base-12);return}if(e.code==='KeyX'){setBase(base+12);return}const o=WC[e.code];if(o===undefined)return;e.preventDefault();const m=base+o;down('k'+e.code,m,'key')});
-try{navigator.requestMIDIAccess?.().then(acc=>{const hook=()=>{let n=0;for(const i of acc.inputs.values()){n++;i.onmidimessage=ev=>{const[s,d,v]=ev.data;if((s&0xf0)===0x90&&v>0)down('m'+d,d,'midi');else if((s&0xf0)===0x80||(s&0xf0)===0x90)up('m'+d)}}if(n)$('hint').textContent='MIDI keyboard connected. You can also use the Mac keys: A–L white, W E T Y U O P black, Z/X octave.'};hook();acc.onstatechange=hook}).catch(()=>{})}catch(e){}
+document.addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;if(e.code==='ArrowLeft'){e.preventDefault();setBase(base-12);return}if(e.code==='ArrowRight'){e.preventDefault();setBase(base+12);return}const o=WC[e.code];if(o===undefined)return;e.preventDefault();const m=base+o;down('k'+e.code,m,'key')});
+try{navigator.requestMIDIAccess?.().then(acc=>{const hook=()=>{let n=0;for(const i of acc.inputs.values()){n++;i.onmidimessage=ev=>{const[s,d,v]=ev.data;if((s&0xf0)===0x90&&v>0)down('m'+d,d,'midi');else if((s&0xf0)===0x80||(s&0xf0)===0x90)up('m'+d)}}if(n)$('hint').textContent='MIDI keyboard connected. The Mac keys still work: bottom row Z–M and top row Q–P, ← → for the octave.'};hook();acc.onstatechange=hook}).catch(()=>{})}catch(e){}
 
 /* ---------- modes ---------- */
 let mode='find';const handlers={};
 const RANGE={find:[48,71],sing:[48,71]};
 for(const b of document.querySelectorAll('.tabs button'))b.addEventListener('click',()=>setMode(b.dataset.m));
-function setMode(m){if(m===mode)return;stopAll();mode=m;for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.m===m);for(const s of document.querySelectorAll('.mode'))s.classList.toggle('on',s.id==='m-'+m);for(const k in marks)marks[k]=[];if(m==='song'){if(song)songRange();else{setRange(48,83);}}else{setRange(...RANGE[m]);base=60;drawKb()}if(m==='find')fNew();if(m==='sing')sNew()}
+function setMode(m){if(m===mode)return;stopAll();mode=m;for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.m===m);for(const s of document.querySelectorAll('.mode'))s.classList.toggle('on',s.id==='m-'+m);for(const k in marks)marks[k]=[];if(m==='song'){if(song)songRange();else{setRange(48,83);}}else{setRange(...RANGE[m]);base=48;drawKb()}if(m==='find')fNew();if(m==='sing')sNew()}
 function stopAll(){gStop();micStop();$('fsBand').hidden=true}
 const SETS={1:[0,4,7],2:[0,2,4,5,7],3:[0,2,4,5,7,9,11],4:[0,1,2,3,4,5,6,7,8,9,10,11]};
 const pick=(arr,avoid)=>{let x;do{x=arr[Math.floor(Math.random()*arr.length)]}while(arr.length>1&&x===avoid);return x};
@@ -339,7 +341,7 @@ function loadSong(ab,name){try{song=parseMidi(ab)}catch(e){$('gMsg').className='
 function buildSteps(){const{a,b}=span();const map=new Map();for(const i of trackSel())for(const n of song.tracks[i].notes)if(n.s>=a&&n.s<b){if(!map.has(n.s))map.set(n.s,new Set());map.get(n.s).add(n.p)}steps=[...map.entries()].sort((x,y)=>x[0]-y[0]).map(([s,ps])=>({s,ps:[...ps].sort((x,y)=>x-y),bar:song.barOf(s)}));si=0;got=new Set();slips=0;drawLane();marks.ok=[];showStep()}
 function drawLane(){if(!steps.length){$('lane').innerHTML='<div class="chip">No notes in these bars</div>';return}let h='',lastBar=0;for(let i=si;i<Math.min(steps.length,si+9);i++){const st=steps[i];const lab=st.bar!==lastBar?`<small>bar ${st.bar}</small>`:'';lastBar=st.bar;h+=`<div class="chip${i===si?' cur':''}">${lab}${singing?nm(top(st)):st.ps.map(nm).join(' + ')}</div>`}$('lane').innerHTML=h}
 const top=st=>st.ps[st.ps.length-1];
-function showStep(){const st=steps[si];setMarks('target',st?(singing?[top(st)]:st.ps.filter(p=>!got.has(p))):[]);marks.next=steps[si+1]?(singing?[top(steps[si+1])]:steps[si+1].ps):[];remark();if(st){setBase(st.ps[0]-pc(st.ps[0]));scrollTo(st.ps[0])}}
+function showStep(){const st=steps[si];setMarks('target',st?(singing?[top(st)]:st.ps.filter(p=>!got.has(p))):[]);marks.next=steps[si+1]?(singing?[top(steps[si+1])]:steps[si+1].ps):[];remark();if(st){const p0=st.ps[0],p1=st.ps[st.ps.length-1];if(p0<base||p1>base+REACH)setBase(p0-pc(p0));scrollTo(st.ps[0])}}
 let waiting=false,singing=false,gHold=0,needRelease=false,relMs=0;
 handlers.song=m=>{if(!waiting||!steps[si])return;const st=steps[si];const hit=st.ps.find(p=>!got.has(p)&&pc(p)===pc(m));if(hit===undefined){slips++;flash(m,'bad',450);today().song[1]++;save();gStatus();return}got.add(hit);flash(m,'ok',300);if(got.size===st.ps.length)stepDone();else{showStep();gStatus()}};
 function stepDone(){if(singing){const d=today();d.sing[0]++;d.sing[1]++}else today().song[0]++;save();si++;got=new Set();if(si>=steps.length){const wasSinging=singing;waiting=false;singing=false;$('gNeedle').hidden=true;$('gHear').hidden=true;setMarks('target',[]);marks.next=[];remark();const{f,t}=span();const rec=P.songs[songName]||(P.songs[songName]={total:song.total,cleared:[]});if(!wasSinging&&slips<=Math.max(1,Math.floor(steps.length/10)))for(let b=f;b<=t;b++)if(!rec.cleared.includes(b))rec.cleared.push(b);rec.cleared.sort((x,y)=>x-y);save();$('gMsg').className='msg good';$('gMsg').textContent=wasSinging?`You sang bars ${f}–${t}. Now try playing them with Wait for me.`:`Bars ${f}–${t} done with ${slips} slip${slips===1?'':'s'}. ${slips<=Math.max(1,Math.floor(steps.length/10))?'Marked as learned. Try the next bars, or play these by ear.':'Go again to clear them.'}`;gStatus();$('lane').innerHTML='<div class="chip cur">Done</div>';return}drawLane();showStep();gStatus()}
