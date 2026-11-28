@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Piano Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning tool: calm, focused, a little warm
+   IDEA a piano's music stand above its keys: the stand holds today's prompt, a felt strip runs along the keyboard
+   PICTURE the keyboard itself, full width, Do Re Mi on every key, lighting up with targets and what you play
+   COLOUR white by day, lacquer black at night; felt red marks the target, cobalt marks what you played right
+   TYPE Instrument Sans 700 for prompts and titles, Instrument Sans 400 for text
+   LAYOUT title and today meter on top; stand panel; keyboard full width under it. Phone: same order, keyboard scrolls sideways */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#131211);--ink:light-dark(#161514,#f3f0ea);--mute:light-dark(#5f5b55,#a9a39a);--line:light-dark(#dedad2,#34312d);--panel:light-dark(#f6f4f0,#1c1b19);--felt:light-dark(#b0132f,#ef5a6f);--cob:light-dark(#1f45d4,#86a2ff);--ivory:#fbfaf5;--ebony:#1c1a18}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{padding-bottom:12px}
+.top{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:flex-end;justify-content:space-between}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700}
+.sub{margin:6px 0 0;color:var(--mute)}
+.meter{display:flex;gap:24px;align-items:flex-end;flex-wrap:wrap}
+.fig{font-weight:700;font-size:28px;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lab{font-size:13px;color:var(--mute)}
+.bar{height:8px;width:180px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:8px}
+.bar>i{display:block;height:100%;width:0;background:var(--felt);transition:width .4s}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:18px}
+.tabs button{font:500 16px "Instrument Sans",sans-serif;padding:10px 16px;min-height:44px;border-radius:22px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.stand{background:var(--panel);border-top:1px solid var(--line)}
+.mode{display:none;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px 40px;align-items:start}
+.mode.on{display:grid}
+.prompt{font-weight:700;font-size:clamp(64px,11vw,120px);line-height:1;letter-spacing:-.03em;margin:4px 0 8px}
+.prompt.small{font-size:clamp(28px,4vw,40px)}
+.msg{min-height:1.5em;font-size:17px}
+.msg.good{color:var(--cob)}
+.msg.bad{color:var(--felt)}
+.ctl{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+select,input[type=number]{font:16px "Instrument Sans",sans-serif;padding:9px 10px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input[type=number]{width:5.5em}
+input[type=range]{accent-color:var(--felt);width:160px;min-height:44px}
+.btn{font:500 16px "Instrument Sans",sans-serif;padding:10px 18px;min-height:44px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn:focus-visible,.tabs button:focus-visible,select:focus-visible,input:focus-visible,.k:focus-visible{outline:3px solid var(--cob);outline-offset:2px}
+.btn:disabled{opacity:.45;cursor:default}
+.score{font-variant-numeric:tabular-nums;color:var(--mute)}
+.needle{position:relative;height:56px;border-radius:8px;background:var(--bg);border:1px solid var(--line);margin:10px 0}
+.needle .zone{position:absolute;top:0;bottom:0;left:41%;width:18%;background:color-mix(in srgb,var(--cob) 14%,transparent)}
+.needle .mid{position:absolute;top:0;bottom:0;left:50%;width:2px;background:var(--cob)}
+.needle .dot{position:absolute;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--felt);left:50%;opacity:0;transition:left .08s linear}
+.needle .ends{position:absolute;inset:auto 8px 2px;display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.hold{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.hold>i{display:block;height:100%;width:0;background:var(--cob)}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0;max-width:62ch}
+.drop{border:1.5px dashed var(--line);border-radius:10px;padding:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.drop.over{border-color:var(--cob)}
+.recent{display:flex;flex-wrap:wrap;gap:6px}
+.recent button{font:14px "Instrument Sans",sans-serif;padding:6px 12px;min-height:36px;border-radius:18px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.lane{display:flex;gap:8px;align-items:flex-end;overflow:hidden;min-height:118px;padding-top:22px;margin:0 0 8px}
+.chip{flex:none;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:700;font-size:20px;white-space:nowrap;position:relative}
+.chip.cur{font-size:clamp(34px,5vw,48px);border-color:var(--felt);color:var(--felt);padding:6px 16px}
+.chip small{position:absolute;top:-19px;left:0;font:500 12px "Instrument Sans",sans-serif;color:var(--mute)}
+.kbband{padding-top:0;padding-bottom:12px}
+.felt{height:7px;background:var(--felt);border-radius:3px 3px 0 0}
+.kbwrap{overflow-x:auto;padding-bottom:6px;scroll-behavior:smooth}
+#kb{position:relative;display:flex;height:clamp(150px,22vw,210px);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.k{position:relative;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;transition:background .08s}
+.k.w{flex:1 1 0;background:var(--ivory);color:#2a2825;border:1px solid #2b2926;border-left-width:0;border-radius:0 0 7px 7px;padding-bottom:10px}
+.k.w:first-child{border-left-width:1px}
+.k.b{position:absolute;top:0;height:60%;z-index:2;background:var(--ebony);color:#d8d3ca;border-radius:0 0 5px 5px;padding-bottom:6px;box-shadow:inset 0 -6px 0 #000}
+.k .nm{font-weight:700;font-size:14px;line-height:1}
+.k.b .nm{font-size:11px;font-weight:500}
+.k.do .nm{color:#b0132f}
+.k .kc{font-size:11px;color:#8a857d;line-height:1;height:11px}
+.k .mc{position:absolute;top:10px;width:7px;height:7px;border-radius:50%;background:#b0132f}
+.k.down.w{background:#e6e2d8}
+.k.down.b{background:#3a3733}
+.k.next.w{background:#f7e3e6}
+.k.target.w{background:#f2b8c1}
+.k.target.b{background:#b0132f}
+.k.ok.w,.k.play.w{background:#bccaff}
+.k.ok.b,.k.play.b{background:#1f45d4}
+.k.bad.w{background:#ffd0a8}
+.k.bad.b{background:#a1460c}
+.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+footer{font-size:13px;color:var(--mute)}
+[hidden]{display:none!important}
+@media(max-width:760px){.mode{grid-template-columns:minmax(0,1fr)}.bar{width:140px}.kbband{position:sticky;bottom:0;z-index:5;background:var(--bg);padding-top:8px;box-shadow:0 -1px 0 var(--line)}#kb{height:130px}.hint{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Piano lab</h1>
+      <p class="sub" id="today">Today: about 5 minutes on each tab.</p>
+    </div>
+    <div class="meter">
+      <div><div class="fig" id="mins">0:00</div><div class="lab">practised today, of 15:00</div><div class="bar"><i id="minsBar"></i></div></div>
+      <div><div class="fig" id="streak">0</div><div class="lab">days in a row</div></div>
+    </div>
+  </div>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="t-find" aria-selected="true" data-m="find">Find the note</button>
+    <button role="tab" id="t-sing" aria-selected="false" data-m="sing">Sing it</button>
+    <button role="tab" id="t-song" aria-selected="false" data-m="song">Song practice</button>
+  </div>
+</div></header>
+
+<section class="stand band"><div class="wrap">
+  <div class="mode on" id="m-find">
+    <div>
+      <div class="lab" id="fAsk">Press this note</div>
+      <div class="prompt" id="fPrompt">Do</div>
+      <div class="msg" id="fMsg">Every Do sits just left of a pair of black keys.</div>
+      <div class="row"><button class="btn ghost" id="fAgain" hidden>Hear it again</button><button class="btn ghost" id="fSkip">Skip</button><span class="score" id="fScore">0 right first try, of 0</span></div>
+    </div>
+    <div class="ctl">
+      <label class="f">Exercise<select id="fMode"><option value="name">By name: see it, find it</option><option value="ear">By ear: hear it, find it</option></select></label>
+      <label class="f">Notes<select id="fSet"><option value="1">Do, Mi, Sol</option><option value="2" selected>Do Re Mi Fa Sol</option><option value="3">All white keys</option><option value="4">White and black keys</option></select></label>
+      <p class="note">Any octave counts. By ear, it plays a Do first so you have a reference.</p>
+    </div>
+  </div>
+
+  <div class="mode" id="m-sing">
+    <div>
+      <div class="lab">Sing or hum this note</div>
+      <div class="prompt" id="sPrompt">Do</div>
+      <div id="micOn">
+        <div class="needle" aria-hidden="true"><div class="zone"></div><div class="mid"></div><div class="dot" id="sDot"></div><div class="ends"><span>too low</span><span>too high</span></div></div>
+        <div class="hold"><i id="sHold"></i></div>
+        <div class="msg" id="sMsg">Press Start, listen to the note, then sing it back and hold it.</div>
+      </div>
+      <div id="micOff" hidden>
+        <div class="msg bad">The microphone is blocked on this page.</div>
+        <p class="note" id="micWhy">Claude-hosted pages can't use the mic. You can still practise: hear the note, hum it, play it again and compare, then mark it yourself. To get the pitch checked automatically, open this tool from a page where the mic is allowed.</p>
+        <div class="row" style="margin-top:12px"><button class="btn" id="sYes">I matched it</button><button class="btn ghost" id="sNo">Not yet</button></div>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="sStart">Start</button><button class="btn ghost" id="sAgain">Hear it again</button><button class="btn ghost" id="sSkip">Next note</button><span class="score" id="sScore">0 matched, of 0</span></div>
+    </div>
+    <div class="ctl">
+      <label class="f">Your voice<select id="sVoice"><option value="48">Lower voice (notes below middle Do)</option><option value="60">Higher voice (from middle Do up)</option></select></label>
+      <label class="f">Notes<select id="sSet"><option value="1">Do, Mi, Sol</option><option value="2" selected>Do Re Mi Fa Sol</option><option value="3">All white keys</option></select></label>
+      <p class="note">Any octave counts, so sing wherever it's comfortable. Hold the note in the blue zone for under a second to score.</p>
+    </div>
+  </div>
+
+  <div class="mode" id="m-song">
+    <div>
+      <div class="lane" id="lane"><div class="chip">Load a song to start</div></div>
+      <div class="msg" id="gMsg">Load a MIDI file. Your file stays in this browser.</div>
+      <div class="row"><button class="btn" id="gWait" disabled>Wait for me</button><button class="btn ghost" id="gListen" disabled>Listen</button><button class="btn ghost" id="gStop" disabled>Stop</button><span class="score" id="gScore"></span></div>
+    </div>
+    <div class="ctl">
+      <div class="drop" id="drop"><label class="btn ghost" for="gFile">Load a MIDI file</label><input type="file" id="gFile" accept=".mid,.midi,audio/midi" hidden><span class="lab" id="gName">or drop one here</span></div>
+      <div class="recent" id="recent"></div>
+      <div class="row">
+        <label class="f">Hand<select id="gHand"></select></label>
+        <label class="f">From bar<input type="number" id="gFrom" min="1" value="1"></label>
+        <label class="f">To bar<input type="number" id="gTo" min="1" value="4"></label>
+      </div>
+      <label class="f"><span>Listening speed: <b id="gSpdV">70%</b></span><input type="range" id="gSpd" min="40" max="100" step="5" value="70"></label>
+    </div>
+  </div>
+</div></section>
+
+<section class="band kbband"><div class="wrap">
+  <div class="felt"></div>
+  <div class="kbwrap" id="kbwrap"><div id="kb"></div></div>
+  <p class="hint" id="hint">Mac keys: A S D F G H J K L play the white keys, W E T Y U O P the black ones. Z and X move the octave.</p>
+</div></section>
+
+<footer class="band"><div class="wrap" id="saved">Progress is saved in this browser.</div></footer>
+
+<script>
+{
+const NAMES=['Do','Do♯','Re','Re♯','Mi','Fa','Fa♯','Sol','Sol♯','La','La♯','Si'];
+const BLACK=new Set([1,3,6,8,10]);
+const nm=m=>NAMES[((m%12)+12)%12];
+const $=id=>document.getElementById(id);
+const pc=m=>((m%12)+12)%12;
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- progress ---------- */
+const dayKey=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+let P=LS.get('pl.progress',{days:{},songs:{}});
+let dbRef=null,dbTimer=null,lastAct=0;
+function today(){const k=dayKey();return P.days[k]||(P.days[k]={sec:0,find:[0,0],sing:[0,0],song:[0,0]})}
+function save(){LS.set('pl.progress',P);if(dbRef){clearTimeout(dbTimer);dbTimer=setTimeout(()=>{dbRef.set(JSON.parse(JSON.stringify(P))).catch(()=>{})},4000)}}
+function streak(){let n=0;const d=new Date();if(!(P.days[dayKey(d)]?.sec>=60))d.setDate(d.getDate()-1);while(P.days[dayKey(d)]?.sec>=60){n++;d.setDate(d.getDate()-1)}return n}
+function renderMeter(){const s=today().sec;$('mins').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');$('minsBar').style.width=Math.min(100,s/9)+'%';$('streak').textContent=streak()}
+function act(){lastAct=Date.now()}
+setInterval(()=>{if(Date.now()-lastAct<20000&&!document.hidden){today().sec+=5;save();renderMeter()}},5000);
+(async()=>{try{if(!window.claude||!window.claude.use)return;const db=await window.claude.use('db');if(!db)return;const ref=db.doc('progress/log');const timer=new Promise(r=>setTimeout(()=>r(null),10000));const snap=await Promise.race([ref.get(),timer]);let d=snap&&(typeof snap.data==='function'?snap.data():(snap.data??snap));if(d&&d.days){for(const[k,v]of Object.entries(d.days)){const l=P.days[k];if(!l||(v.sec||0)>(l.sec||0))P.days[k]=v}for(const[k,v]of Object.entries(d.songs||{})){const l=P.songs[k];if(!l)P.songs[k]=v;else l.cleared=[...new Set([...(l.cleared||[]),...(v.cleared||[])])]}}dbRef=ref;LS.set('pl.progress',P);renderMeter();$('saved').textContent='Progress is saved to this page, so Claude can read it in your lessons.';save()}catch(e){}})();
+
+/* ---------- sound ---------- */
+let ctx=null,master=null;
+function audio(){if(!ctx){const C=window.AudioContext||window.webkitAudioContext;ctx=new C();const comp=ctx.createDynamicsCompressor();master=ctx.createGain();master.gain.value=.32;master.connect(comp);comp.connect(ctx.destination)}if(ctx.state==='suspended')ctx.resume();return ctx}
+const PART=[[1,1],[2,.45],[3,.22],[4,.1],[5,.05]];
+function tone(m,dur=1.4,vel=.8,when=0,bus){audio();bus=bus||master;const t=when||ctx.currentTime;const f=440*2**((m-69)/12);const g=ctx.createGain();g.connect(bus);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vel*.5,t+.006);g.gain.exponentialRampToValueAtTime(.001,t+dur+.4);for(const[h,a]of PART){if(f*h>9000)continue;const o=ctx.createOscillator(),og=ctx.createGain();o.type='sine';o.frequency.value=f*h;og.gain.setValueAtTime(a,t);og.gain.exponentialRampToValueAtTime(.001,t+Math.max(.3,dur*(1.2-h*.18)));o.connect(og);og.connect(g);o.start(t);o.stop(t+dur+.5)}}
+
+/* ---------- keyboard ---------- */
+let lo=48,hi=71,base=60;
+const WC={KeyA:0,KeyS:2,KeyD:4,KeyF:5,KeyG:7,KeyH:9,KeyJ:11,KeyK:12,KeyL:14,Semicolon:16,Quote:17,KeyW:1,KeyE:3,KeyT:6,KeyY:8,KeyU:10,KeyO:13,KeyP:15};
+const CAP={0:'A',2:'S',4:'D',5:'F',7:'G',9:'H',11:'J',12:'K',14:'L',16:';',17:"'",1:'W',3:'E',6:'T',8:'Y',10:'U',13:'O',15:'P'};
+function drawKb(){const kb=$('kb');const whites=[];for(let m=lo;m<=hi;m++)if(!BLACK.has(pc(m)))whites.push(m);const n=whites.length;kb.style.minWidth=(n*36)+'px';let h='';let wi=0;for(let m=lo;m<=hi;m++){const b=BLACK.has(pc(m));const off=m-base;const cap=CAP[off]!==undefined&&off>=0?CAP[off]:'';if(b){h+=`<div class="k b" data-m="${m}" style="left:${((wi-.31)*100/n).toFixed(3)}%;width:${(62/n).toFixed(3)}%"><span class="nm">${nm(m)}</span><span class="kc">${cap}</span></div>`}else{wi++;h+=`<div class="k w${pc(m)===0?' do':''}" data-m="${m}">${m===60?'<i class="mc" title="Middle Do"></i>':''}<span class="nm">${nm(m)}</span><span class="kc">${cap}</span></div>`}}kb.innerHTML=h;remark()}
+const marks={};
+function keyEl(m){return $('kb').querySelector(`[data-m="${m}"]`)}
+function setMarks(cls,list){marks[cls]=list;remark()}
+function remark(){for(const el of $('kb').children)el.classList.remove('target','next','ok','play');for(const[c,l]of Object.entries(marks))for(const m of l||[])keyEl(m)?.classList.add(c)}
+function flash(m,cls,ms=350){const el=keyEl(m);if(!el)return;el.classList.add(cls);setTimeout(()=>el.classList.remove(cls),ms)}
+function scrollTo(m){const el=keyEl(m),w=$('kbwrap');if(!el||w.scrollWidth<=w.clientWidth)return;const r=el.offsetLeft-w.clientWidth/2;w.scrollLeft=Math.max(0,r)}
+function setRange(a,b){lo=a;hi=b;if(base<lo||base>hi)base=lo-pc(lo);drawKb()}
+function setBase(b){b=Math.max(lo-pc(lo),Math.min(b,hi-pc(hi)));if(b!==base){base=b;drawKb()}}
+function press(m,src){act();tone(m);flash(m,'down',180);handlers[mode]?.(m,src)}
+$('kb').addEventListener('pointerdown',e=>{const k=e.target.closest('.k');if(!k)return;e.preventDefault();press(+k.dataset.m,'tap')});
+document.addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;if(e.code==='KeyZ'){setBase(base-12);return}if(e.code==='KeyX'){setBase(base+12);return}const o=WC[e.code];if(o===undefined)return;e.preventDefault();const m=base+o;if(m>=lo&&m<=hi)press(m,'key');else{tone(m);act();handlers[mode]?.(m,'key')}});
+try{navigator.requestMIDIAccess?.().then(acc=>{const hook=()=>{let n=0;for(const i of acc.inputs.values()){n++;i.onmidimessage=ev=>{const[s,d,v]=ev.data;if((s&0xf0)===0x90&&v>0)press(d,'midi')}}if(n)$('hint').textContent='MIDI keyboard connected. You can also use the Mac keys: A–L white, W E T Y U O P black, Z/X octave.'};hook();acc.onstatechange=hook}).catch(()=>{})}catch(e){}
+
+/* ---------- modes ---------- */
+let mode='find';const handlers={};
+const RANGE={find:[48,71],sing:[48,71]};
+for(const b of document.querySelectorAll('.tabs button'))b.addEventListener('click',()=>setMode(b.dataset.m));
+function setMode(m){if(m===mode)return;stopAll();mode=m;for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.m===m);for(const s of document.querySelectorAll('.mode'))s.classList.toggle('on',s.id==='m-'+m);for(const k in marks)marks[k]=[];if(m==='song'){if(song)songRange();else{setRange(48,83);}}else{setRange(...RANGE[m]);base=60;drawKb()}if(m==='find')fNew();if(m==='sing')sNew()}
+function stopAll(){gStop();micStop()}
+const SETS={1:[0,4,7],2:[0,2,4,5,7],3:[0,2,4,5,7,9,11],4:[0,1,2,3,4,5,6,7,8,9,10,11]};
+const pick=(arr,avoid)=>{let x;do{x=arr[Math.floor(Math.random()*arr.length)]}while(arr.length>1&&x===avoid);return x};
+
+/* find the note */
+let fT=0,fFirst=true;
+function fNew(){fT=pick(SETS[$('fSet').value],fT);fFirst=true;const ear=$('fMode').value==='ear';$('fAsk').textContent=ear?'Find the note you hear':'Press this note';$('fPrompt').textContent=ear?'?':NAMES[fT];$('fAgain').hidden=!ear;$('fMsg').className='msg';$('fMsg').textContent=ear?'Reference Do, then the mystery note.':'Any octave counts.';if(ear)fPlay()}
+function fPlay(){audio();const t=ctx.currentTime+.05;tone(60,.9,.6,t);tone(60+fT,1.2,.8,t+1)}
+handlers.find=m=>{const d=today();if(pc(m)===fT){if(fFirst)d.find[0]++;d.find[1]++;save();$('fMsg').className='msg good';$('fMsg').textContent=`Yes, that's ${NAMES[fT]}.`;$('fPrompt').textContent=NAMES[fT];flash(m,'ok',600);fScore();setTimeout(fNew,900)}else{if(fFirst){d.find[1]++;save();fScore()}fFirst=false;flash(m,'bad',500);$('fMsg').className='msg bad';$('fMsg').textContent=`That's ${nm(m)}. Try again.`+($('fMode').value==='ear'?' Listen once more.':'');if($('fMode').value==='ear')setTimeout(fPlay,500)}};
+function fScore(){const f=today().find;$('fScore').textContent=`${f[0]} right first try, of ${f[1]}`}
+$('fSkip').onclick=()=>{act();fNew()};$('fAgain').onclick=()=>{act();fPlay()};$('fMode').onchange=fNew;$('fSet').onchange=fNew;
+
+/* sing it */
+let sT=0,mic=null,an=null,buf=null,raf=0,holdMs=0,lastT=0,ignoreUntil=0,micBlocked=false;
+function sTarget(){return +$('sVoice').value+sT}
+function sNew(){sT=pick(SETS[$('sSet').value],sT);holdMs=0;$('sHold').style.width='0';$('sPrompt').textContent=NAMES[sT];setMarks('target',[sTarget()]);if(mic||micBlocked){sPlay()}}
+function sPlay(){tone(sTarget(),1.3,.8);ignoreUntil=performance.now()+1500;if(!micBlocked)$('sMsg').textContent='Listen… now sing it back.'}
+async function micStart(){audio();if(mic){sPlay();return}try{if(!navigator.mediaDevices?.getUserMedia)throw 0;const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});mic=st;const src=ctx.createMediaStreamSource(st);an=ctx.createAnalyser();an.fftSize=2048;buf=new Float32Array(an.fftSize);src.connect(an);$('micOn').hidden=false;$('micOff').hidden=true;$('sStart').textContent='Listening';sPlay();lastT=performance.now();raf=requestAnimationFrame(loop)}catch(e){micBlocked=true;if(!(window.claude&&window.claude.use))$('micWhy').textContent='Mic access was refused or no mic was found. Allow the microphone for this site in the browser (the icon left of the address), then reload. Meanwhile: hear the note, hum it, compare, and mark it yourself.';$('micOn').hidden=true;$('micOff').hidden=false;$('sStart').textContent='Play the note';sPlay()}}
+function micStop(){cancelAnimationFrame(raf);if(mic){for(const t of mic.getTracks())t.stop();mic=null;$('sStart').textContent='Start'}}
+function detect(b,sr){let rms=0;for(const x of b)rms+=x*x;rms=Math.sqrt(rms/b.length);if(rms<.012)return -1;let s=0,e=b.length-1;const th=.2;for(let i=0;i<b.length/2;i++)if(Math.abs(b[i])<th){s=i;break}for(let i=1;i<b.length/2;i++)if(Math.abs(b[b.length-i])<th){e=b.length-i;break}const x=b.slice(s,e),n=x.length;const c=new Float32Array(n);for(let i=0;i<n;i++)for(let j=0;j<n-i;j++)c[i]+=x[j]*x[j+i];let d=0;while(d<n-1&&c[d]>c[d+1])d++;let mx=-1,mp=-1;for(let i=d;i<n;i++)if(c[i]>mx){mx=c[i];mp=i}if(mp<1||mp>=n-1)return -1;const a=c[mp-1],bb=c[mp],cc=c[mp+1];const A=(a+cc-2*bb)/2,B=(cc-a)/2;const T=A?mp-B/(2*A):mp;const f=sr/T;return f>65&&f<1100?f:-1}
+function loop(now){raf=requestAnimationFrame(loop);const dt=now-lastT;lastT=now;if(now<ignoreUntil)return;an.getFloatTimeDomainData(buf);const f=detect(buf,ctx.sampleRate);const dot=$('sDot');if(f<0){dot.style.opacity=0;holdMs=Math.max(0,holdMs-dt);$('sHold').style.width=(holdMs/7)+'%';return}const mf=69+12*Math.log2(f/440);const semi=((mf-sTarget())%12+18)%12-6;const cents=Math.round(semi*100);dot.style.opacity=1;dot.style.left=(50+Math.max(-100,Math.min(100,cents))/2.2)+'%';const heard=nm(Math.round(mf));if(Math.abs(cents)<=35){holdMs+=dt;$('sMsg').className='msg good';$('sMsg').textContent=`${heard}, in tune. Hold it…`}else{holdMs=Math.max(0,holdMs-dt*.5);$('sMsg').className='msg';$('sMsg').textContent=`You're on ${heard}, ${cents>0?'a bit high':'a bit low'} (${cents>0?'+':''}${cents} cents).`}$('sHold').style.width=Math.min(100,holdMs/7)+'%';if(holdMs>=700){const d=today();d.sing[0]++;d.sing[1]++;save();sScore();$('sMsg').textContent=`Matched ${NAMES[sT]}!`;holdMs=0;ignoreUntil=now+1400;setTimeout(sNew,1000)}}
+function sScore(){const s=today().sing;$('sScore').textContent=`${s[0]} matched, of ${s[1]}`}
+$('sStart').onclick=()=>{act();micStart()};$('sAgain').onclick=()=>{act();sPlay()};
+$('sSkip').onclick=()=>{act();if(mic||micBlocked){today().sing[1]++;save();sScore()}sNew()};
+$('sYes').onclick=()=>{act();const d=today();d.sing[0]++;d.sing[1]++;save();sScore();sNew()};
+$('sNo').onclick=()=>{act();today().sing[1]++;save();sScore();sPlay()};
+$('sVoice').onchange=()=>{setMarks('target',[sTarget()]);if(mic||micBlocked)sPlay()};$('sSet').onchange=sNew;
+handlers.sing=m=>{};
+
+/* ---------- MIDI file ---------- */
+function parseMidi(ab){const v=new DataView(ab);let p=0;const str=n=>{let s='';for(let i=0;i<n;i++)s+=String.fromCharCode(v.getUint8(p+i));p+=n;return s};const u32=()=>{const x=v.getUint32(p);p+=4;return x};const u16=()=>{const x=v.getUint16(p);p+=2;return x};const vlq=()=>{let x=0,b;do{b=v.getUint8(p++);x=(x<<7)|(b&127)}while(b&128);return x};if(str(4)!=='MThd')throw new Error('Not a MIDI file');const hl=u32();u16();const nt=u16();const tpb=u16();if(tpb&0x8000)throw new Error('SMPTE timing not supported');p+=hl-6;const out={tpb,tempos:[],sigs:[],tracks:[],maxTick:0};for(let t=0;t<nt&&p+8<=v.byteLength;t++){if(str(4)!=='MTrk')break;const len=u32(),end=Math.min(p+len,v.byteLength);let tick=0,rs=0;const on={},notes=[];let name='';while(p<end){tick+=vlq();let st=v.getUint8(p);if(st&128)p++;else st=rs;if(st===0xFF){const ty=v.getUint8(p++);const l=vlq();if(ty===0x51&&l===3)out.tempos.push({t:tick,us:(v.getUint8(p)<<16)|(v.getUint8(p+1)<<8)|v.getUint8(p+2)});else if(ty===0x58&&l>=2)out.sigs.push({t:tick,num:v.getUint8(p),den:2**v.getUint8(p+1)});else if(ty===0x03){let s='';for(let i=0;i<l;i++)s+=String.fromCharCode(v.getUint8(p+i));name=s.replace(/[\u0000-\u001f]/g,'').trim()}p+=l}else if(st===0xF0||st===0xF7){p+=vlq()}else{rs=st;const ty=st&0xF0,ch=st&15;const a=v.getUint8(p++);const b=(ty===0xC0||ty===0xD0)?0:v.getUint8(p++);if(ch===9)continue;const key=ch*128+a;if(ty===0x90&&b>0){(on[key]||(on[key]=[])).push(tick)}else if(ty===0x80||(ty===0x90&&b===0)){const s=on[key]?.shift();if(s!==undefined)notes.push({p:a,s,e:Math.max(tick,s+1)})}}}p=end;if(notes.length){notes.sort((x,y)=>x.s-y.s||x.p-y.p);out.maxTick=Math.max(out.maxTick,...notes.map(n=>n.e));out.tracks.push({name,notes})}}
+const byT=(x,y)=>x.t-y.t;out.tempos.sort(byT);if(!out.tempos.length||out.tempos[0].t>0)out.tempos.unshift({t:0,us:out.tempos[0]?.us||500000});out.sigs.sort(byT);if(!out.sigs.length||out.sigs[0].t>0)out.sigs.unshift({t:0,num:out.sigs[0]?.num||4,den:out.sigs[0]?.den||4});
+let acc=0;for(let i=0;i<out.tempos.length;i++){const tp=out.tempos[i];if(i)acc+=(tp.t-out.tempos[i-1].t)*out.tempos[i-1].us/1e6/tpb;tp.sec=acc}
+out.sec=tk=>{let i=out.tempos.length-1;while(i>0&&out.tempos[i].t>tk)i--;const tp=out.tempos[i];return tp.sec+(tk-tp.t)*tp.us/1e6/tpb};
+const bars=[];let s=0,si=0;while(s<=out.maxTick&&bars.length<5000){while(si+1<out.sigs.length&&out.sigs[si+1].t<=s)si++;bars.push(s);const g=out.sigs[si];let nx=s+Math.round(tpb*4*g.num/g.den);const nsig=out.sigs[si+1];if(nsig&&nsig.t>s&&nsig.t<nx)nx=nsig.t;s=nx}bars.push(s);out.bars=bars;out.total=bars.length-1;
+out.barOf=tk=>{let lo=0,hi=bars.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(bars[m]<=tk)lo=m;else hi=m-1}return lo+1};
+out.bpm=Math.round(60e6/out.tempos[0].us);return out}
+
+/* ---------- song practice ---------- */
+let song=null,songName='',steps=[],si=0,got=new Set(),slips=0,playing=null,stepBars=[];
+function span(){const f=Math.max(1,Math.min(song.total,+$('gFrom').value||1)),t=Math.max(f,Math.min(song.total,+$('gTo').value||f));return{f,t,a:song.bars[f-1],b:song.bars[t]}}
+function trackSel(){const v=$('gHand').value;return v==='all'?song.tracks.map((_,i)=>i):[+v]}
+function songRange(){const ns=trackSel().flatMap(i=>song.tracks[i].notes.map(n=>n.p));const a=Math.min(...ns),b=Math.max(...ns);setRange(a-pc(a),b-pc(b)+11)}
+function loadSong(ab,name){try{song=parseMidi(ab)}catch(e){$('gMsg').className='msg bad';$('gMsg').textContent="That file couldn't be read as MIDI.";return}if(!song.tracks.length){$('gMsg').textContent='No notes found in that file.';return}songName=name.replace(/\.midi?$/i,'').replace(/^[0-9a-f]{8}-/,'').replace(/_/g,' ');$('gName').textContent=songName;const T=song.tracks;const avg=T.map(t=>t.notes.reduce((s,n)=>s+n.p,0)/t.notes.length);const lbl=T.map((t,i)=>(t.name||'Part '+(i+1)));const groups={};T.forEach((t,i)=>{(groups[lbl[i]]||(groups[lbl[i]]=[])).push(i)});for(const g of Object.values(groups))if(g.length===2){const[hiI,loI]=avg[g[0]]>=avg[g[1]]?g:[g[1],g[0]];lbl[hiI]+=' · right hand';lbl[loI]+=' · left hand'}if(T.length===2){const[hiI,loI]=avg[0]>=avg[1]?[0,1]:[1,0];lbl[hiI]='Right hand';lbl[loI]='Left hand'}const sel=$('gHand');sel.textContent='';T.forEach((t,i)=>{const o=document.createElement('option');o.value=i;o.textContent=`${lbl[i]} (track ${i+1})`;sel.appendChild(o)});const o=document.createElement('option');o.value='all';o.textContent=T.length===2?'Both hands':'All parts';sel.appendChild(o);let pianos=T.map((t,i)=>i).filter(i=>/^piano/i.test(T[i].name));if(!pianos.length)pianos=T.map((t,i)=>i).filter(i=>/piano/i.test(T[i].name));const pool=pianos.length?pianos:T.map((t,i)=>i);sel.value=String(pool.sort((x,y)=>avg[y]-avg[x])[0]);$('gFrom').max=$('gTo').max=song.total;$('gFrom').value=1;$('gTo').value=Math.min(4,song.total);const rec=LS.get('pl.songs',{});try{let b='';const u=new Uint8Array(ab);for(let i=0;i<u.length;i++)b+=String.fromCharCode(u[i]);rec[songName]=btoa(b);const keys=Object.keys(rec);while(keys.length>6)delete rec[keys.shift()];LS.set('pl.songs',rec)}catch(e){}renderRecent();for(const b of['gWait','gListen','gStop'])$(b).disabled=false;songRange();buildSteps();gStatus();$('gMsg').className='msg';$('gMsg').textContent=`${song.total} bars, starting at ${song.bpm} bpm. Pick a few bars, then press Wait for me. Bars are counted as the MIDI plays them, so after a repeat sign they won't match the printed numbers.`}
+function buildSteps(){const{a,b}=span();const map=new Map();for(const i of trackSel())for(const n of song.tracks[i].notes)if(n.s>=a&&n.s<b){if(!map.has(n.s))map.set(n.s,new Set());map.get(n.s).add(n.p)}steps=[...map.entries()].sort((x,y)=>x[0]-y[0]).map(([s,ps])=>({s,ps:[...ps].sort((x,y)=>x-y),bar:song.barOf(s)}));si=0;got=new Set();slips=0;drawLane();marks.ok=[];showStep()}
+function drawLane(){if(!steps.length){$('lane').innerHTML='<div class="chip">No notes in these bars</div>';return}let h='',lastBar=0;for(let i=si;i<Math.min(steps.length,si+9);i++){const st=steps[i];const lab=st.bar!==lastBar?`<small>bar ${st.bar}</small>`:'';lastBar=st.bar;h+=`<div class="chip${i===si?' cur':''}">${lab}${st.ps.map(nm).join(' + ')}</div>`}$('lane').innerHTML=h}
+function showStep(){const st=steps[si];setMarks('target',st?st.ps.filter(p=>!got.has(p)):[]);marks.next=steps[si+1]?steps[si+1].ps:[];remark();if(st){setBase(st.ps[0]-pc(st.ps[0]));scrollTo(st.ps[0])}}
+let waiting=false;
+handlers.song=m=>{if(!waiting||!steps[si])return;const st=steps[si];const hit=st.ps.find(p=>!got.has(p)&&pc(p)===pc(m));if(hit===undefined){slips++;flash(m,'bad',450);today().song[1]++;save();gStatus();return}got.add(hit);flash(m,'ok',300);if(got.size===st.ps.length){today().song[0]++;save();si++;got=new Set();if(si>=steps.length){waiting=false;setMarks('target',[]);marks.next=[];remark();const{f,t}=span();const rec=P.songs[songName]||(P.songs[songName]={total:song.total,cleared:[]});if(slips<=Math.max(1,Math.floor(steps.length/10)))for(let b=f;b<=t;b++)if(!rec.cleared.includes(b))rec.cleared.push(b);rec.cleared.sort((x,y)=>x-y);save();$('gMsg').className='msg good';$('gMsg').textContent=`Bars ${f}–${t} done with ${slips} slip${slips===1?'':'s'}. ${slips<=Math.max(1,Math.floor(steps.length/10))?'Marked as learned. Try the next bars, or play these by ear.':'Go again to clear them.'}`;gStatus();$('lane').innerHTML='<div class="chip cur">Done</div>';return}drawLane()}showStep();gStatus()};
+function gStatus(){if(!song)return;const rec=P.songs[songName];const c=rec?rec.cleared.length:0;$('gScore').textContent=`${steps.length?Math.min(si,steps.length)+' / '+steps.length+' notes · ':''}${slips} slips · ${c} of ${song.total} bars learned`}
+$('gWait').onclick=()=>{act();gStop();buildSteps();waiting=true;$('gMsg').className='msg';$('gMsg').textContent='Play the red key. It waits for you. Any octave counts.';gStatus()};
+$('gListen').onclick=()=>{act();gStop();buildSteps();waiting=false;audio();const sel=new Set(trackSel());const{f,t,a,b}=span();const sp=+$('gSpd').value/100;const sa=song.sec(a);const at=tk=>t0+(song.sec(tk)-sa)/sp;const bus=ctx.createGain();bus.connect(master);const t0=ctx.currentTime+.2;const evs=[];song.tracks.forEach((tr,i)=>{for(const n of tr.notes)if(n.s>=a&&n.s<b){const mine=sel.has(i);const when=at(n.s),off=at(n.e);tone(n.p,Math.min(3,off-when+.2),mine?.8:.3,when,bus);if(mine)evs.push({p:n.p,on:when,off})}});const endT=at(b);playing={bus,raf:0};$('gMsg').className='msg';$('gMsg').textContent=`Listening to bars ${f}–${t} at ${Math.round(sp*100)}%. Follow the blue keys.`;const tick=()=>{const now=ctx.currentTime;setMarks('play',evs.filter(e=>now>=e.on&&now<e.off).map(e=>e.p));while(si<steps.length-1&&at(steps[si+1].s)<=now){si++;drawLane()}if(now>endT){gStop();$('gMsg').textContent='Now try it yourself: press Wait for me.';return}playing.raf=requestAnimationFrame(tick)};marks.target=[];marks.next=[];tick()};
+function gStop(){waiting=false;if(playing){cancelAnimationFrame(playing.raf);try{playing.bus.gain.setValueAtTime(0,ctx.currentTime);playing.bus.disconnect()}catch(e){}playing=null;setMarks('play',[])}}
+$('gStop').onclick=()=>{act();gStop();if(song){buildSteps();$('gMsg').className='msg';$('gMsg').textContent='Stopped.'}};
+for(const id of['gHand','gFrom','gTo'])$(id).onchange=()=>{if(!song)return;gStop();if(+$('gTo').value<+$('gFrom').value)$('gTo').value=$('gFrom').value;songRange();buildSteps();gStatus()};
+$('gSpd').oninput=()=>{$('gSpdV').textContent=$('gSpd').value+'%'};
+$('gFile').onchange=async e=>{const f=e.target.files[0];if(f)loadSong(await f.arrayBuffer(),f.name)};
+const dz=$('drop');dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over')});dz.addEventListener('dragleave',()=>dz.classList.remove('over'));dz.addEventListener('drop',async e=>{e.preventDefault();dz.classList.remove('over');const f=e.dataTransfer.files[0];if(f)loadSong(await f.arrayBuffer(),f.name)});
+function renderRecent(){const rec=LS.get('pl.songs',{});const ks=Object.keys(rec);$('recent').innerHTML=ks.map((k,i)=>`<button data-i="${i}"></button>`).join('');$('recent').querySelectorAll('button').forEach((b,i)=>{b.textContent=ks[i];b.onclick=()=>{act();const s=atob(rec[ks[i]]);const u=new Uint8Array(s.length);for(let j=0;j<s.length;j++)u[j]=s.charCodeAt(j);loadSong(u.buffer,ks[i])}})}
+
+/* ---------- start ---------- */
+window.__pl={parseMidi};
+renderRecent();drawKb();fNew();fScore();sScore();renderMeter();
+}
+</script>
+</body>
+</html>
