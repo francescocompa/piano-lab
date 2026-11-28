@@ -3,7 +3,20 @@
 Francesco's beginner music-practice tool: note finding, ear training with the mic, song practice from MIDI files, and karaoke-style singing checks. It's built around Outer Wilds tracks (Travelers, Main Theme, 14.3 Billion Years, Reprise) and, more recently, songs he sings along to.
 
 - Live: https://francescocompa.github.io/piano-lab/ (GitHub Pages, `main` branch, repository root; redeploys about a minute after a push).
-- There's also a copy published as a Claude artifact ("Piano Lab"). Its mic is blocked by the artifact sandbox, so GitHub Pages is the version he uses. Treat the artifact as secondary.
+- There's also a copy published as a Claude artifact ("Piano Lab"). Its mic is blocked by the artifact sandbox, so GitHub Pages is the version he uses. Treat the artifact as secondary: **don't extend it**. Republish it only when Francesco asks.
+- Repo: `~/Developer/piano-lab` (github.com/francescocompa/piano-lab). It moved out of `~/Documents/GitHub` on 2026-11-28 so Drive's computer backup doesn't sync `.git` (D-001).
+
+▶️ **A fresh session MUST read `STATE.md` first.** Then `PLAN.md` for the current phase and `DECISIONS.md` (Binding + Live) before touching a live surface.
+
+**Cold read:** `CLAUDE.md` `STATE.md` `PLAN.md` `DECISIONS.md`
+
+Budget: under ~120k chars (~30k tokens), measured in chars with `~/.claude/skills/clean/cold-read.sh`. `/handoff` trims to it every close.
+
+**Doc rules:** one owner per fact (STATE owns status, PLAN owns tasks and backlog, DECISIONS owns rules and their reasons, this file owns architecture and conventions; everywhere else cites). Anything that moves goes to `ARCHIVE.md` and leaves a one-line stub.
+
+**Wall:** standalone personal tool (D-002). Nothing crosses in from Minstrel (also music + Spotify), Archetiles, D&D, SoloBio or WeLudo: no code, design language, copy patterns or memory. Outer Wilds and the songs are source material only.
+
+**Autonomy (D-004):** Claude commits and pushes to `main` once the relevant tests pass. UI or UX changes go through `/ui-review` before their commit. New features, learning content and anything that changes how practice works are Francesco's call. Model defaults: Sonnet@medium for builds inside an agreed task, Opus@high for UX and plan calls, `sweep` for menial runs.
 
 ## The learner
 
@@ -54,17 +67,9 @@ python3 tools/extract_melody.py "~/Downloads/Song (SPOTISAVER).mp3" --out ~/Down
 
 It separates vocals with UVR `Kim_Vocal_2.onnx` (downloaded from GitHub on first run), tracks pitch with pYIN, splits the result into notes, and builds a beat grid with librosa.
 
-**Status:** tested only on a 20-second clip (38 notes, 7 phrases). **Not yet run on full songs.** These four are waiting in `~/Downloads`:
-- Animal Sun – can you hear the thunder
-- Barns Courtney – Dopamine
-- David Kushner – Daylight (Cinematic)
-- Keith David, Blake Roman, Andrew Underberg – Loser, Baby
+Tunable parameters: pYIN probability `0.05`, RMS floor `0.2×p10`, `max_gap 0.15s`, `phrase_gap 0.5s`, `change_frames 3`. Known weakness: the first detected beat is assumed to be a downbeat.
 
-**Next steps:**
-1. Run the script on each song.
-2. Load the MIDI and instrumental into Free sing, then *Listen* with the backing to check by ear that the melody matches.
-3. Tune if needed: pYIN probability `0.05`, RMS floor `0.2×p10`, `max_gap 0.15s`, `phrase_gap 0.5s`, `change_frames 3`.
-4. Known weakness: the first detected beat is assumed to be a downbeat.
+Status and the song queue: `STATE.md`. The work: `PLAN.md` Phase 1.
 
 ## Tests
 
@@ -93,13 +98,8 @@ Run the relevant tests before pushing. Check the page script with `node --check`
 
 ## Known limitations and ideas
 
-- Bar numbers count repeats played out, so they drift from printed scores after a repeat sign.
-- Auto melody is a heuristic; intros that are all accompaniment show the accompaniment.
-- Timing analysis doesn't calibrate per-device audio latency yet.
-- Progress isn't shared between the GitHub Pages copy and the artifact copy. A "Copy my progress" button was suggested.
-- The Reprise MIDI is a full band score in Si major (five sharps), so it's poor learning material.
-- Spotify: he has full Premium. The Web Playback SDK could play tracks in sync, but Spotify exposes no audio or lyrics to apps, so the reference melody still has to come from extraction or a MIDI.
+Moved to `PLAN.md` → Backlog (limitations) and Non-goals (Spotify sync) on 2026-11-28.
 
 ## Commits
 
-Commit to `main`; Pages deploys from it. Keep commits small and descriptive.
+Commit to `main`; Pages deploys from it. Keep commits small and descriptive. What may ship without asking: D-004.
