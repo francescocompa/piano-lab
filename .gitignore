@@ -1,0 +1,21 @@
+# Copyrighted material stays local: audio, arrangements, scores, lyrics
+*.mp3
+*.m4a
+*.wav
+*.flac
+*.ogg
+*.mid
+*.midi
+*.pdf
+*.lrc
+lyrics/
+out/
+karaoke/
+# synthetic, original test files are allowed
+!tests/fixtures/*
+
+# local artefacts
+shots/
+__pycache__/
+*.pyc
+.DS_Store
