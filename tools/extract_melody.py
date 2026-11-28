@@ -11,6 +11,9 @@ MIDI time 0 equals audio time 0, so Piano Lab can sync the backing audio to it.
 Usage:
   python3 tools/extract_melody.py "song.mp3" [--out out/] [--start 40 --duration 20]
   python3 tools/extract_melody.py "song.mp3" --vocals vocals.wav   # skip separation
+  python3 tools/extract_melody.py "song.mp3" --keep-vocals         # also keep the vocal stem (.flac)
+
+The helper server (tools/server.py) calls run() directly.
 
 Requires: pip install "audio-separator[cpu]" audioread librosa mido numpy ; ffmpeg on PATH.
 The vocal model (Kim_Vocal_2.onnx, ~67 MB) is downloaded from GitHub on first run.
@@ -160,42 +163,78 @@ def write_midi(path, notes, beats, phrase_gap=0.5):
     return sum(1 for _, k, _ in ev if k == 1)
 
 
+DEFAULT_MODEL_DIR = pathlib.Path.home() / '.cache' / 'piano-lab-models'
+
+
+def song_title(audio: pathlib.Path) -> str:
+    return audio.stem.replace(' (SPOTISAVER)', '')
+
+
+def run(audio: pathlib.Path, out: pathlib.Path, title: str = None, model='Kim_Vocal_2.onnx',
+        model_dir: pathlib.Path = DEFAULT_MODEL_DIR, vocals_in: pathlib.Path = None,
+        start: float = None, duration: float = None, keep_vocals=False, progress=None,
+        stages=('separate', 'melody', 'backing')):
+    """The whole extraction, callable from the helper server.
+    progress(stage) is called as each stage starts: prepare, separate, melody, backing.
+    stages: which outputs to make. 'separate' alone (with keep_vocals) only writes the vocal stem.
+    Returns a stats dict."""
+    progress = progress or (lambda s: None)
+    out.mkdir(parents=True, exist_ok=True)
+    title = title or song_title(audio)
+    stats = {'title': title}
+    with tempfile.TemporaryDirectory() as td:
+        work = pathlib.Path(td)
+        src = work / 'mix.wav'
+        progress('prepare')
+        cmd = ['ffmpeg', '-loglevel', 'error', '-y']
+        if start is not None:
+            cmd += ['-ss', str(start)]
+        if duration is not None:
+            cmd += ['-t', str(duration)]
+        subprocess.run(cmd + ['-i', str(audio), '-ac', '2', '-ar', '44100', str(src)], check=True)
+        if vocals_in:
+            vocals, inst = vocals_in, None
+        else:
+            progress('separate')
+            vocals, inst = separate(src, work, model_dir, model)
+            if keep_vocals:
+                stem = out / f'{title} - vocals.flac'
+                subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', str(vocals), '-c:a', 'flac',
+                                str(stem)], check=True)
+                stats['vocals'] = str(stem)
+        if 'melody' in stages:
+            progress('melody')
+            times, midi = track_pitch(vocals)
+            notes = segment(times, midi)
+            tempo, beats = beat_grid(src)
+            mid_path = out / f'{title} - vocal melody.mid'
+            stats['phrases'] = write_midi(mid_path, notes, beats)
+            ps = [n[2] for n in notes]
+            stats.update(notes=len(notes), bpm=round(tempo),
+                         range=f"{NAMES[min(ps) % 12]}{min(ps) // 12 - 1}–{NAMES[max(ps) % 12]}{max(ps) // 12 - 1}"
+                         if ps else '—')
+        if inst and 'backing' in stages:
+            progress('backing')
+            subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', str(inst), '-c:a', 'aac', '-b:a', '192k',
+                            str(out / f'{title} - instrumental.m4a')], check=True)
+    return stats
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('audio', type=pathlib.Path)
     ap.add_argument('--out', type=pathlib.Path, default=pathlib.Path('out'))
     ap.add_argument('--model', default='Kim_Vocal_2.onnx')
-    ap.add_argument('--model-dir', type=pathlib.Path, default=pathlib.Path.home() / '.cache' / 'piano-lab-models')
+    ap.add_argument('--model-dir', type=pathlib.Path, default=DEFAULT_MODEL_DIR)
     ap.add_argument('--vocals', type=pathlib.Path, help='already-separated vocals; skips separation')
+    ap.add_argument('--keep-vocals', action='store_true',
+                    help='also write "<title> - vocals.flac" (the separated stem, for the Whisper lyrics fallback)')
     ap.add_argument('--start', type=float, help='seconds; process only a section (for testing)')
     ap.add_argument('--duration', type=float)
     a = ap.parse_args()
-    a.out.mkdir(parents=True, exist_ok=True)
-    title = a.audio.stem.replace(' (SPOTISAVER)', '')
-    with tempfile.TemporaryDirectory() as td:
-        work = pathlib.Path(td)
-        src = work / 'mix.wav'
-        cmd = ['ffmpeg', '-loglevel', 'error', '-y']
-        if a.start is not None:
-            cmd += ['-ss', str(a.start)]
-        if a.duration is not None:
-            cmd += ['-t', str(a.duration)]
-        subprocess.run(cmd + ['-i', str(a.audio), '-ac', '2', '-ar', '44100', str(src)], check=True)
-        if a.vocals:
-            vocals, inst = a.vocals, None
-        else:
-            vocals, inst = separate(src, work, a.model_dir, a.model)
-        times, midi = track_pitch(vocals)
-        notes = segment(times, midi)
-        tempo, beats = beat_grid(src)
-        mid_path = a.out / f'{title} - vocal melody.mid'
-        phrases = write_midi(mid_path, notes, beats)
-        if inst:
-            subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', str(inst), '-c:a', 'aac', '-b:a', '192k',
-                            str(a.out / f'{title} - instrumental.m4a')], check=True)
-    ps = [n[2] for n in notes]
-    rng = f"{NAMES[min(ps) % 12]}{min(ps) // 12 - 1}–{NAMES[max(ps) % 12]}{max(ps) // 12 - 1}" if ps else '—'
-    print(f"{title}: {len(notes)} notes, {phrases} phrases, range {rng}, ~{tempo:.0f} bpm -> {a.out}")
+    s = run(a.audio, a.out, model=a.model, model_dir=a.model_dir, vocals_in=a.vocals,
+            start=a.start, duration=a.duration, keep_vocals=a.keep_vocals)
+    print(f"{s['title']}: {s['notes']} notes, {s['phrases']} phrases, range {s['range']}, ~{s['bpm']} bpm -> {a.out}")
 
 
 if __name__ == '__main__':

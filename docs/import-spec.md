@@ -63,11 +63,11 @@ One folder per song in `~/Downloads/karaoke/<title>/` (outside the repo; `karaok
 | `GET /api/health` | `{"app":"piano-lab-helper","v":1,"busy":false,"whisper":"mlx"\|"faster"\|null}` |
 | `GET /api/bundles` | `[{"id","title","artist","lyrics":"lrclib"\|"whisper"\|"none","ready":true,"created"}]`, newest first. No lyric text |
 | `GET /api/bundles/{id}/melody.mid` · `/backing.m4a` · `/lyrics.lrc` · `/meta.json` | the files; `404` when one is absent (e.g. no lyrics) |
-| `POST /api/import?name=<original filename>` | raw audio bytes, `Content-Type: audio/mpeg` (or any `audio/*`), max 60 MB. Reply `202 {"job","id"}`. A reused bundle with nothing left to do replies `200 {"job","id","state":"done"}` |
+| `POST /api/import?name=<original filename>` | raw audio bytes, `Content-Type: audio/mpeg` (or any `audio/*`), max 60 MB. Reply `202 {"job","id"}`. A reused bundle with nothing left to do replies `200 {"job","id","state":"done"}`. An unreadable file replies `400 {"error":{"code":"decode",…}}`. Options for tools and tests, not the page: `&fresh=1` (ignore reuse, extract again), `&lyrics=lrclib\|whisper\|redo` (force or redo the lyrics step) |
 | `GET /api/jobs/{job}` | progress (below) |
 | `POST /api/jobs/{job}/cancel` | stops after the current stage; the partial bundle folder is kept |
 
-One job runs at a time. A second import while busy gets `409 {"busy":true,"job":"<current>"}` and the page shows the running job's progress instead.
+One job runs at a time. A second import while busy gets `409 {"busy":true,"job":"<current>"}` and the page shows the running job's progress instead. The server reads the whole upload before answering 409, so the browser gets the reply rather than a broken connection.
 
 **Progress.** The page polls `GET /api/jobs/{job}` once a second (plain `fetch`, no EventSource: Chrome's Local Network Access docs don't say whether EventSource is covered, and polling is fine at this rate).
 
@@ -92,7 +92,7 @@ Stages that are skipped (reuse, LRCLIB hit, instrumental) report `"state":"skipp
 
 **Safety, beyond the 127.0.0.1 bind:**
 - `Host` must be `127.0.0.1:47811` or `localhost:47811`, else `421`. This blocks DNS rebinding.
-- `Origin` must be in an allowlist: `https://francescocompa.github.io`, `http://localhost:8765`, `http://127.0.0.1:8765` (the test server). Anything else gets `403` before any work, including on `OPTIONS`.
+- `Origin` must be in an allowlist: `https://francescocompa.github.io`, `http://localhost:8765`, `http://127.0.0.1:8765` (the test server). Anything else gets `403` before any work, including on `OPTIONS`. A request with no `Origin` at all (curl, the launcher) is allowed: browsers always send `Origin` on cross-origin requests, so only local tools omit it, and those can reach the files anyway.
 - CORS: echo the allowed `Origin` in `Access-Control-Allow-Origin`, `Vary: Origin`, `Access-Control-Allow-Methods: GET, POST, OPTIONS`, `Access-Control-Allow-Headers: Content-Type`. The `POST` with `audio/mpeg` is not a "simple" request, so the browser preflights it with `OPTIONS`; the server answers `204`.
 - No Private Network Access headers (`Access-Control-Allow-Private-Network`): Chrome dropped that scheme for Local Network Access (below).
 - The client never supplies a path. `name` only feeds the title, which is sanitised; bundle ids are looked up in the server's own listing.
@@ -146,7 +146,7 @@ Etiquette: requests one at a time, 300 ms apart, 10 s timeout, `User-Agent: pian
 
 - **Implementation: `mlx-whisper`** (Apple's MLX, runs on the M1 GPU; supports `word_timestamps=True`). Benchmarks I found put it at about 2× whisper.cpp on Apple Silicon and well ahead of `faster-whisper`, which runs CPU-only on a Mac. Fallback when `mlx-whisper` isn't installed: `faster-whisper` on CPU, `int8`, model `small`. `/api/health` reports which one is present.
 - **Model: `mlx-community/whisper-large-v3-turbo`** (about 1.6 GB, downloaded to the Hugging Face cache on first use; the first run says so in its progress label). Turbo over `small` because sung words are hard and the separation stage already costs minutes, so the extra seconds buy accuracy cheaply.
-- **Time on this M1, estimated, not measured:** about 30–90 s for a 3–4 minute vocal stem with turbo; `faster-whisper small` on CPU about real time (3–4 min). T1b.2 measures it on one real song and logs the figure in `STATE.md`; the progress estimate uses the measured figure from then on.
+- **Time on this M1, measured 2026-11-28 (T1b.2):** 26 s for Loser, Baby (175 s of audio) with turbo, about 0.15× real time. The first use also downloads the model (about 11 min on this connection). For comparison, the same full import spent 156 s separating, 8 s on the melody and 2 s on the backing. `faster-whisper small` on CPU is not measured (estimate: about real time).
 - **Input:** the kept vocal stem `<title> - vocals.flac`, not the mix. If the bundle has no stem (a Phase 1 song), separation runs again first.
 - **Settings:** `language` auto-detected; `condition_on_previous_text=False` (cuts repetition loops); drop segments with `no_speech_prob > 0.6` or `avg_logprob < -1.0`.
 - **Hallucination guard using the melody:** keep a word only if its start falls within 0.5 s of a melody note. Whisper invents text over silence; the melody MIDI already says where singing is.
