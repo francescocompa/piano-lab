@@ -27,7 +27,21 @@ Goal: the four queued songs (list in `STATE.md`) each give a vocal-melody MIDI a
 | T1.5 | Tune the parameters for the songs that failed T1.4, re-run, re-check | Sonnet@high | M | Every song passes T1.4, or the failure is logged with its cause |
 | T1.6 🔶 | If the downbeat assumption breaks bar numbers on a song: pick a fix (manual offset in Free sing / beat-phase guess in the script / leave it) | Opus@high | — | Decision logged |
 
-Exit: four songs usable in Free sing, or the ones that can't be are logged with the reason. Then 🔶 pick Phase 2.
+Exit: the six queued songs usable in Free sing, or the ones that can't be are logged with the reason. Successor: Phase 1b's build (T1b.2 on), released by the overseer when the extraction worker reports.
+
+## Phase 1b — Import an mp3, get melody, backing and lyrics (D-005, D-006, D-007)
+
+Goal: drop an mp3 in Free sing; with the local server running, the page loads melody, backing and timed lyrics without leaving it.
+
+| ID | Task | Model@effort | Size | Done when |
+|---|---|---|---|---|
+| T1b.1 🔶 | Spec: song bundle format, server API and progress, how the page finds the server (Pages https → `http://localhost`), LRCLIB lookup (tags or filename, duration tolerance), Whisper fallback (which model, CPU time), what the page shows when the server is off | Opus@high | M | Spec file in the repo, Francesco's calls asked and logged; no code |
+| T1b.2 | Lyrics step in the pipeline: LRCLIB, then Whisper on the vocal stem → `.lrc` aligned to phrase markers | Sonnet@medium | M | A `.lrc` for a real song; verified by line count and timestamps only, never by reading the text |
+| T1b.3 | Local server `tools/server.py`: localhost only, runs the pipeline, reports progress, serves the bundle | Sonnet@medium | M | Import → bundle end to end from `curl` |
+| T1b.4 🔍 | Import button and progress in Free sing; auto-load the bundle | Opus@high | M | `/ui-review` approved |
+| T1b.5 | Playwright test with synthetic fixtures and a stub server (no real lyrics) | Sonnet@medium | S | Test passes; existing tests still pass |
+
+Exit: one of the queued songs imported from the page end to end. Then 🔶 pick Phase 2.
 
 ## Phase 2 — not chosen yet 🔶
 
@@ -63,7 +77,7 @@ Candidates (Francesco picks after Phase 1):
 
 - **Spotify sync.** Francesco has Premium and the Web Playback SDK could play tracks in time, but Spotify exposes no audio or lyrics to apps, so the reference melody still has to come from extraction or a MIDI. Not worth the auth work for no melody data.
 - **Arrow-key octave shifting.** Removed on purpose; bindings stay fixed per song (DECISIONS B-2).
-- **Fetching or typing lyrics, writing out copyrighted melodies.** Copyright rule; the user pastes lyrics.
+- **Claude reading, typing or committing lyrics, or writing out copyrighted melodies.** Copyright rule (B-3, D-005). The tool may fetch or transcribe lyrics at runtime on the Mac.
 - **Extending the artifact copy.** GitHub Pages is the real one.
 
 ## Change log
@@ -71,3 +85,4 @@ Candidates (Francesco picks after Phase 1):
 | Date | Change |
 |---|---|
 | 2026-11-28 | Plan created at seed. Phase 1 = karaoke extraction (D-003). Limitations moved here from `CLAUDE.md`. |
+| 2026-11-28 | Queue grows to six songs (+ Avi Kaplan, Billie Eilish; Une vie à t'aimer is MIDI only). Phase 1b added: in-page mp3 import with LRCLIB lyrics + Whisper fallback (D-005–D-007). |
