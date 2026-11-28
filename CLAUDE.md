@@ -65,9 +65,9 @@ pip install "audio-separator[cpu]" audioread librosa mido numpy   # plus ffmpeg
 python3 tools/extract_melody.py "~/Downloads/Song (SPOTISAVER).mp3" --out ~/Downloads/karaoke
 ```
 
-It separates vocals with UVR `Kim_Vocal_2.onnx` (downloaded from GitHub on first run), tracks pitch with pYIN, splits the result into notes, and builds a beat grid with librosa.
+It separates vocals, tracks pitch with pYIN, splits the result into notes, and builds a beat grid with librosa. `--model` picks the separation (downloaded from GitHub on first use; the backing is restored to the mix's level and encoded as 256k AAC): `fast` (default, used by the helper: UVR `Kim_Vocal_2.onnx`, about 3–4 min a song on the M1), `blend` (Kim_Vocal_2 + `UVR-MDX-NET-Inst_HQ_4` averaged, about 6–7 min, slightly better), `best` (BS-Roformer 1297, about 35 min a song, batch runs only).
 
-Tunable parameters: pYIN probability `0.05`, RMS floor `0.2×p10`, `max_gap 0.15s`, `phrase_gap 0.5s`, `change_frames 3`. Known weakness: the first detected beat is assumed to be a downbeat.
+Tunable parameters: pYIN probability `0.05`, RMS floor `1.0×p10`, `max_gap 0.15s`, `change_frames 5`. Phrases (`split_phrases`): a rest over `0.5s` starts one; a phrase under `2s` or of one note joins its nearer neighbour across at most `1.5s`; one over `15s` is cut at its longest rest. Known weakness: the first detected beat is assumed to be a downbeat.
 
 Re-check after a run (numbers only): `.venv/bin/python tools/check_extraction.py ~/Downloads ~/Downloads/karaoke "<title>" …`, where `<title>` is the mp3 name without ` (SPOTISAVER).mp3`.
 

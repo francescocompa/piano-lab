@@ -12,17 +12,29 @@ Usage:
   python3 tools/extract_melody.py "song.mp3" [--out out/] [--start 40 --duration 20]
   python3 tools/extract_melody.py "song.mp3" --vocals vocals.wav   # skip separation
   python3 tools/extract_melody.py "song.mp3" --keep-vocals         # also keep the vocal stem (.flac)
+  python3 tools/extract_melody.py "song.mp3" --model best           # slow, best separation (batch runs)
 
 The helper server (tools/server.py) calls run() directly.
 
 Requires: pip install "audio-separator[cpu]" audioread librosa mido numpy ; ffmpeg on PATH.
-The vocal model (Kim_Vocal_2.onnx, ~67 MB) is downloaded from GitHub on first run.
+Separation models (--model), downloaded from GitHub on first use:
+  fast (default)   Kim_Vocal_2 (~67 MB), about 3-4 min per song on an M1
+  blend            Kim_Vocal_2 + UVR-MDX-NET-Inst_HQ_4 (+59 MB) averaged, about 6-7 min, slightly better
+  best             BS-Roformer 1297 (~640 MB), about 35 min per song; for batch runs
+  or any audio-separator model filename.
 """
 import argparse, pathlib, subprocess, sys, tempfile, urllib.request
 import numpy as np
 
 MODEL_URL = "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/{}"
 SR, HOP = 22050, 256
+MODELS = {'blend': ['Kim_Vocal_2.onnx', 'UVR-MDX-NET-Inst_HQ_4.onnx'],
+          'fast': ['Kim_Vocal_2.onnx'],
+          'best': ['model_bs_roformer_ep_317_sdr_12.9755.ckpt']}
+VOICED_PROB = 0.05   # pYIN: frames less sure than this are not singing
+RMS_FLOOR = 1.0      # x the 10th percentile loudness of voiced frames
+CHANGE_FRAMES = 5    # frames on another semitone before a new note starts
+PHRASE_GAP, MIN_PHRASE, MAX_PHRASE, JOIN_GAP = 0.5, 2.0, 15.0, 1.5  # seconds
 NAMES = ['Do', 'Do#', 'Re', 'Re#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si']
 
 
@@ -34,15 +46,38 @@ def ensure_model(model_dir: pathlib.Path, name: str) -> None:
         urllib.request.urlretrieve(MODEL_URL.format(name), dest)
 
 
+def restore_level(mix, voc, ins):
+    """audio-separator writes stems at their own level. Fit one gain per stem so that
+    voice + instrumental add up to the original mix again."""
+    A = np.stack([voc.ravel(), ins.ravel()], 1)
+    g = np.linalg.lstsq(A.T @ A, A.T @ mix.ravel(), rcond=None)[0]
+    g = [float(x) if 0.5 <= x <= 3 else 1.0 for x in g]  # a silent stem has no meaningful gain
+    return voc * g[0], ins * g[1]
+
+
 def separate(src: pathlib.Path, work: pathlib.Path, model_dir: pathlib.Path, model: str):
+    """-> (vocals.wav, instrumental.wav). A preset with several models averages their stems."""
+    import soundfile as sf
     from audio_separator.separator import Separator
-    ensure_model(model_dir, model)
-    sep = Separator(model_file_dir=str(model_dir), output_dir=str(work), output_format='WAV')
-    sep.load_model(model_filename=model)
-    outs = sep.separate(str(src))
-    voc = next(o for o in outs if '(Vocals)' in o)
-    ins = next(o for o in outs if '(Instrumental)' in o)
-    return work / voc, work / ins
+    mix, sr = sf.read(str(src), dtype='float32', always_2d=True)
+    stems = []
+    for name in MODELS.get(model, [model]):
+        ensure_model(model_dir, name)
+        sep = Separator(model_file_dir=str(model_dir), output_dir=str(work), output_format='WAV')
+        sep.load_model(model_filename=name)
+        outs = sep.separate(str(src))
+        voc, ins = (sf.read(str(work / next(o for o in outs if tag in o)), dtype='float32', always_2d=True)[0]
+                    for tag in ('(Vocals)', '(Instrumental)'))
+        n = min(len(mix), len(voc), len(ins))
+        stems.append(restore_level(mix[:n], voc[:n], ins[:n]))
+    n = min(len(v) for v, _ in stems)
+    paths = []
+    for k, fname in enumerate(('vocals.wav', 'instrumental.wav')):
+        y = np.mean([s[k][:n] for s in stems], axis=0)
+        y *= min(1.0, 0.99 / max(float(np.abs(y).max()), 1e-9))  # no clipping
+        sf.write(str(work / fname), y, sr, subtype='PCM_16')
+        paths.append(work / fname)
+    return tuple(paths)
 
 
 def track_pitch(vocals: pathlib.Path):
@@ -52,8 +87,8 @@ def track_pitch(vocals: pathlib.Path):
     rms = librosa.feature.rms(y=y, frame_length=2048, hop_length=HOP)[0][:len(f0)]
     times = librosa.times_like(f0, sr=SR, hop_length=HOP)
     midi = librosa.hz_to_midi(f0)
-    floor = max(0.005, float(np.percentile(rms[voiced], 10)) * 0.2) if voiced.any() else 0.005
-    midi[~(voiced & (rms > floor) & (prob > 0.05))] = np.nan  # drop separation bleed and breaths
+    floor = max(0.005, float(np.percentile(rms[voiced], 10)) * RMS_FLOOR) if voiced.any() else 0.005
+    midi[~(voiced & (rms > floor) & (prob > VOICED_PROB))] = np.nan  # drop separation bleed and breaths
     return times, midi
 
 
@@ -68,7 +103,7 @@ def nanmedian_filter(x, k=5):
     return out
 
 
-def segment(times, midi, min_dur=0.09, max_gap=0.15, change_frames=3):
+def segment(times, midi, min_dur=0.09, max_gap=0.15, change_frames=CHANGE_FRAMES):
     """Voiced frames -> notes. A note ends on silence longer than max_gap, or when the
     rounded pitch stays on another semitone for change_frames frames."""
     sm = nanmedian_filter(midi)
@@ -119,7 +154,53 @@ def beat_grid(mix: pathlib.Path):
     return float(np.atleast_1d(tempo)[0]), beats
 
 
-def write_midi(path, notes, beats, phrase_gap=0.5):
+def split_phrases(notes, phrase_gap=PHRASE_GAP, min_len=MIN_PHRASE, max_len=MAX_PHRASE, join_gap=JOIN_GAP):
+    """Notes -> indices of the notes that start a sung phrase.
+    1. A rest longer than phrase_gap starts a phrase.
+    2. A phrase shorter than min_len (or of one note) joins its nearer neighbour, if the rest
+       between them is at most join_gap and the result stays within max_len.
+    3. A phrase longer than max_len is cut at its longest rest, as often as needed."""
+    if not notes:
+        return []
+    groups, end = [[0, 1]], notes[0][1]  # [first, past-last] note index
+    for i in range(1, len(notes)):
+        if notes[i][0] - end > phrase_gap:
+            groups.append([i, i + 1])
+        else:
+            groups[-1][1] = i + 1
+        end = max(end, notes[i][1])
+    start = lambda g: notes[g[0]][0]
+    stop = lambda g: max(n[1] for n in notes[g[0]:g[1]])
+    length = lambda g: stop(g) - start(g)
+    while True:
+        short = sorted((k for k, g in enumerate(groups) if length(g) < min_len or g[1] - g[0] == 1),
+                       key=lambda k: length(groups[k]))
+        for k in short:
+            options = []
+            for a, b in ((k - 1, k), (k, k + 1)):
+                if a >= 0 and b < len(groups):
+                    rest = start(groups[b]) - stop(groups[a])
+                    if rest <= join_gap and stop(groups[b]) - start(groups[a]) <= max_len:
+                        options.append((rest, a))
+            if options:
+                a = min(options)[1]
+                groups[a:a + 2] = [[groups[a][0], groups[a + 1][1]]]
+                break
+        else:
+            break
+    def cut(g):
+        if length(g) <= max_len or g[1] - g[0] < 2:
+            return [g]
+        def score(i):  # prefer cuts that leave two real phrases, then the longest rest, then the middle
+            left, right = [g[0], i], [i, g[1]]
+            return (min(length(left), length(right)) >= min_len, notes[i][0] - stop(left),
+                    -abs(notes[i][0] - (start(g) + stop(g)) / 2))
+        i = max(range(g[0] + 1, g[1]), key=score)
+        return cut([g[0], i]) + cut([i, g[1]])
+    return [part[0] for g in groups for part in cut(g)]
+
+
+def write_midi(path, notes, beats):
     import mido
     tpb = 480
     ib = float(np.median(np.diff(beats)))
@@ -144,14 +225,13 @@ def write_midi(path, notes, beats, phrase_gap=0.5):
     if pick:
         ev.append((0, 0, mido.MetaMessage('time_signature', numerator=pick, denominator=4)))
     ev.append((pick * tpb if pick else 0, 0, mido.MetaMessage('time_signature', numerator=4, denominator=4)))
-    last_end = -1e9
-    for s, e, p in notes:
+    starts = set(split_phrases(notes))
+    for i, (s, e, p) in enumerate(notes):
         ts, te = tick(s), max(tick(e), tick(s) + 1)
-        if s - last_end > phrase_gap:
+        if i in starts:
             ev.append((ts, 1, mido.MetaMessage('marker', text='phrase')))
         ev.append((ts, 3, mido.Message('note_on', note=p, velocity=90)))
         ev.append((te, 2, mido.Message('note_off', note=p, velocity=0)))
-        last_end = e
     ev.sort(key=lambda x: (x[0], x[1]))
     mid = mido.MidiFile(ticks_per_beat=tpb)
     tr = mido.MidiTrack(); mid.tracks.append(tr)
@@ -170,7 +250,7 @@ def song_title(audio: pathlib.Path) -> str:
     return audio.stem.replace(' (SPOTISAVER)', '')
 
 
-def run(audio: pathlib.Path, out: pathlib.Path, title: str = None, model='Kim_Vocal_2.onnx',
+def run(audio: pathlib.Path, out: pathlib.Path, title: str = None, model='fast',
         model_dir: pathlib.Path = DEFAULT_MODEL_DIR, vocals_in: pathlib.Path = None,
         start: float = None, duration: float = None, keep_vocals=False, progress=None,
         stages=('separate', 'melody', 'backing')):
@@ -215,7 +295,7 @@ def run(audio: pathlib.Path, out: pathlib.Path, title: str = None, model='Kim_Vo
                          if ps else '—')
         if inst and 'backing' in stages:
             progress('backing')
-            subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', str(inst), '-c:a', 'aac', '-b:a', '192k',
+            subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', str(inst), '-c:a', 'aac', '-b:a', '256k',
                             str(out / f'{title} - instrumental.m4a')], check=True)
     return stats
 
@@ -224,7 +304,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('audio', type=pathlib.Path)
     ap.add_argument('--out', type=pathlib.Path, default=pathlib.Path('out'))
-    ap.add_argument('--model', default='Kim_Vocal_2.onnx')
+    ap.add_argument('--model', default='fast', help='blend, fast, best, or a model filename')
     ap.add_argument('--model-dir', type=pathlib.Path, default=DEFAULT_MODEL_DIR)
     ap.add_argument('--vocals', type=pathlib.Path, help='already-separated vocals; skips separation')
     ap.add_argument('--keep-vocals', action='store_true',
