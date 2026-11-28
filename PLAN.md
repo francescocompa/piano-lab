@@ -16,12 +16,12 @@ Exit: four seed docs committed. Done.
 
 ## Phase 1 — Karaoke extraction on real songs
 
-Goal: the four queued songs (list in `STATE.md`) each give a vocal-melody MIDI and an instrumental that line up in Free sing.
+Goal: the six queued songs (list in `STATE.md`) each give a vocal-melody MIDI and an instrumental that line up in Free sing.
 
 | ID | Task | Model@effort | Size | Done when |
 |---|---|---|---|---|
 | T1.1 | Set up the extraction environment: a venv in the repo (gitignored), `pip install` per `CLAUDE.md`, first run downloads `Kim_Vocal_2.onnx` | Sonnet@medium | S | `python3 tools/extract_melody.py --help` runs from the venv and the 20 s clip test still gives 38 notes / 7 phrases |
-| T1.2 | Run the script on the four songs into `~/Downloads/karaoke` | Sonnet@medium | S (long run, background) | Each song has a `.mid` and an `.m4a`; note count, phrase count and run time logged in `STATE.md` |
+| T1.2 | Run the script on the queued songs (six, see `STATE.md`) into `~/Downloads/karaoke` | Sonnet@medium | S (long run, background) | Each song has a `.mid` and an `.m4a`; note count, phrase count and run time logged in `STATE.md` |
 | T1.3 | Mechanical check per song: MIDI time 0 = audio time 0, phrase count plausible, note range inside a singable span, no phrase longer than ~15 s | Sonnet@medium | S | A per-song table in `STATE.md`, outliers flagged |
 | T1.4 🎲 | Francesco listens to each in Free sing with *Listen* + backing | — (Francesco) | 4 × 5 min | A verdict per song: good / off where / unusable |
 | T1.5 | Tune the parameters for the songs that failed T1.4, re-run, re-check | Sonnet@high | M | Every song passes T1.4, or the failure is logged with its cause |
