@@ -31,7 +31,9 @@ SR, HOP = 22050, 256
 MODELS = {'blend': ['Kim_Vocal_2.onnx', 'UVR-MDX-NET-Inst_HQ_4.onnx'],
           'fast': ['Kim_Vocal_2.onnx'],
           'best': ['model_bs_roformer_ep_317_sdr_12.9755.ckpt']}
-VOICED_PROB = 0.05   # pYIN: frames less sure than this are not singing
+VOICED_PROB = 0.05   # pYIN: quiet frames less sure than this are not singing
+LOUD_RATIO = 0.2     # x the 95th percentile loudness (-14 dB): voiced frames this loud count too, ...
+LOUD_SPAN = 9        # ... unless further than this many semitones from the sure frames within 1 s
 RMS_FLOOR = 1.0      # x the 10th percentile loudness of voiced frames
 CHANGE_FRAMES = 5    # frames on another semitone before a new note starts
 PHRASE_GAP, MIN_PHRASE, MAX_PHRASE, JOIN_GAP = 0.5, 2.0, 15.0, 1.5  # seconds
@@ -88,7 +90,18 @@ def track_pitch(vocals: pathlib.Path):
     times = librosa.times_like(f0, sr=SR, hop_length=HOP)
     midi = librosa.hz_to_midi(f0)
     floor = max(0.005, float(np.percentile(rms[voiced], 10)) * RMS_FLOOR) if voiced.any() else 0.005
-    midi[~(voiced & (rms > floor) & (prob > VOICED_PROB))] = np.nan  # drop separation bleed and breaths
+    loud = rms > float(np.percentile(rms, 95)) * LOUD_RATIO  # full voice can score a very low pYIN probability
+    singing = voiced & (rms > floor)  # the rest is separation bleed and breaths
+    sure = singing & (prob > VOICED_PROB)
+    keep = sure | (singing & loud)
+    win = int(SR / HOP)  # 1 s
+    sure_midi = np.where(sure, midi, np.nan)
+    for i in np.flatnonzero(keep & ~sure):  # drop octave slips among the unsure frames
+        near = sure_midi[max(0, i - win):i + win + 1]
+        near = near[~np.isnan(near)]
+        if len(near) >= 10 and abs(midi[i] - np.median(near)) > LOUD_SPAN:
+            keep[i] = False
+    midi[~keep] = np.nan
     return times, midi
 
 
